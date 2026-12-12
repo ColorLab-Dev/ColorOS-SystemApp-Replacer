@@ -27,6 +27,7 @@ sed -i "s|__TARGET_APK__|$TARGET_APK|g" "$WORK_DIR/META-INF/com/google/android/u
 sed -i "s|__PKG_NAME__|$PKG_NAME|g" "$WORK_DIR/META-INF/com/google/android/update-binary"
 sed -i "s|__COMPAT_MODE__|$COMPAT_MODE|g" "$WORK_DIR/META-INF/com/google/android/update-binary"
 printf '#MAGISK\n' > "$WORK_DIR/META-INF/com/google/android/updater-script"
+sed -i "s|__ACTION_MODE__|REPLACE|g" "$WORK_DIR/META-INF/com/google/android/update-binary"
 chmod 0755 "$WORK_DIR/META-INF/com/google/android/update-binary"
 
 OUT_ABS="$(cd "$(dirname "$OUT_ZIP")" && pwd)/$(basename "$OUT_ZIP")"

@@ -8,6 +8,7 @@ TARGET_DIR="__TARGET_DIR__"
 TARGET_APK="__TARGET_APK__"
 PKG_NAME="__PKG_NAME__"
 COMPAT_MODE="__COMPAT_MODE__"
+ACTION_MODE="__ACTION_MODE__"
 
 ui_print() {
   if [ -n "$OUTFD" ] && [ "$OUTFD" != "1" ] && [ -e "/proc/self/fd/$OUTFD" ]; then
@@ -25,19 +26,13 @@ abort() {
 }
 
 ui_print "========================================"
-ui_print " ColorOS System App Replacer ($COMPAT_MODE)"
+ui_print " ColorOS System App Tool ($ACTION_MODE)"
+ui_print " Guard: $COMPAT_MODE"
 ui_print "========================================"
 
 if ps 2>/dev/null | grep -q '[z]ygote' || ps -A 2>/dev/null | grep -q '[z]ygote'; then
-  abort "Flash this ZIP inside Custom Recovery (PBRP/TWRP), not booted Android."
+  abort "Flash inside Custom Recovery (PBRP/TWRP), not booted Android."
 fi
-
-rm -rf /tmp/sysapp_work
-mkdir -p /tmp/sysapp_work
-unzip -o "$ZIPFILE" "payload/replacement.apk" -d /tmp/sysapp_work >/dev/null 2>&1
-NEW_APK="/tmp/sysapp_work/payload/replacement.apk"
-[ -s "$NEW_APK" ] || abort "Bundled replacement.apk missing or empty inside ZIP."
-unzip -l "$NEW_APK" AndroidManifest.xml >/dev/null 2>&1 || abort "Invalid APK (missing AndroidManifest.xml)."
 
 mount /data 2>/dev/null
 mount -o rw /system_root 2>/dev/null
@@ -53,7 +48,7 @@ else
   abort "Incompatible partition layout: could not mount /system read-write."
 fi
 
-touch "$SYS/.rw_test" 2>/dev/null || abort "System partition is read-only (super/logical read-only block)."
+touch "$SYS/.rw_test" 2>/dev/null || abort "System partition is read-only (dynamic super/RO block)."
 rm -f "$SYS/.rw_test"
 
 DEV=$(grep -m1 '^ro.product.device=' "$SYS/build.prop" | cut -d= -f2)
@@ -80,9 +75,42 @@ case "$TARGET_DIR" in
   app/*|priv-app/*) ;;
   *) abort "Invalid TARGET_DIR ($TARGET_DIR)." ;;
 esac
+case "$TARGET_DIR" in *..*) abort "Path traversal blocked.";; esac
 
 FULL_TARGET="$SYS/$TARGET_DIR"
-[ -d "$FULL_TARGET" ] || abort "Target system app folder does not exist: $FULL_TARGET"
+APP_FOLDER_NAME=$(basename "$TARGET_DIR")
+
+if [ "$ACTION_MODE" = "RESTORE" ]; then
+  LATEST_BK=$(ls -1dt /data/media/0/Download/sysapp_backup/*/"$APP_FOLDER_NAME" 2>/dev/null | head -n 1)
+  [ -d "$LATEST_BK" ] || abort "No backup found for $APP_FOLDER_NAME in /sdcard/Download/sysapp_backup/"
+  ui_print "- Restoring from $LATEST_BK ..."
+  rm -rf "$FULL_TARGET"
+  cp -af "$LATEST_BK" "$(dirname "$FULL_TARGET")/" || abort "Restore copy failed."
+  chown -R 0:0 "$FULL_TARGET"
+  find "$FULL_TARGET" -type d -exec chmod 0755 {} +
+  find "$FULL_TARGET" -type f -exec chmod 0644 {} +
+  chcon -R u:object_r:system_file:s0 "$FULL_TARGET" 2>/dev/null
+  rm -rf /data/system/package_cache/* 2>/dev/null
+  sync
+  ui_print "- Restore complete! Reboot System now."
+  exit 0
+fi
+
+[ -d "$FULL_TARGET" ] || abort "Target folder not found: $FULL_TARGET"
+
+if [ -z "$TARGET_APK" ] || [ "$TARGET_APK" = "AUTO" ]; then
+  FOUND_APK=$(ls -1 "$FULL_TARGET"/*.apk 2>/dev/null | head -n 1)
+  [ -n "$FOUND_APK" ] || abort "Could not auto-detect existing .apk in $FULL_TARGET"
+  TARGET_APK=$(basename "$FOUND_APK")
+  ui_print "- Auto-detected target APK: $TARGET_APK"
+fi
+
+rm -rf /tmp/sysapp_work
+mkdir -p /tmp/sysapp_work
+unzip -o "$ZIPFILE" "payload/replacement.apk" -d /tmp/sysapp_work >/dev/null 2>&1
+NEW_APK="/tmp/sysapp_work/payload/replacement.apk"
+[ -s "$NEW_APK" ] || abort "Bundled replacement.apk missing or empty."
+unzip -l "$NEW_APK" AndroidManifest.xml >/dev/null 2>&1 || abort "Invalid APK (missing AndroidManifest.xml)."
 
 NEW_KB=$(( ($(wc -c < "$NEW_APK") + 1023) / 1024 ))
 OLD_KB=$(du -sk "$FULL_TARGET" | awk '{print $1}')
@@ -98,11 +126,12 @@ if mkdir -p "$BKDIR" 2>/dev/null; then
   ui_print "- Backing up original to /sdcard/Download/sysapp_backup/$TS"
   cp -af "$FULL_TARGET" "$BKDIR/" || abort "Backup failed; aborting before modifying /system."
   [ -f "$SYS/etc/security/pl.fs" ] && cp -af "$SYS/etc/security/pl.fs" "$BKDIR/pl.fs.bak"
+  [ -f "$SYS/etc/system_app_name" ] && cp -af "$SYS/etc/system_app_name" "$BKDIR/system_app_name.bak"
 else
   ui_print "! Warning: /data not decrypted; skipping /sdcard backup."
 fi
 
-ui_print "- Replacing $TARGET_DIR/$TARGET_APK ..."
+ui_print "- Installing $TARGET_DIR/$TARGET_APK ..."
 rm -rf "$FULL_TARGET"
 mkdir -p "$FULL_TARGET"
 cp -f "$NEW_APK" "$FULL_TARGET/$TARGET_APK" || abort "Failed to copy replacement APK."

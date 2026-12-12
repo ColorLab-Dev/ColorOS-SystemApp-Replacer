@@ -92,6 +92,7 @@ jobs:
           sed -i "s|__PKG_NAME__|${{ inputs.old_package_name }}|g" build/META-INF/com/google/android/update-binary
           sed -i "s|__COMPAT_MODE__|${{ inputs.compatibility_mode }}|g" build/META-INF/com/google/android/update-binary
           printf '#MAGISK\n' > build/META-INF/com/google/android/updater-script
+          sed -i "s|__ACTION_MODE__|REPLACE|g" build/META-INF/com/google/android/update-binary
           chmod 0755 build/META-INF/com/google/android/update-binary
 
       - name: Package recovery-flashable ZIP
