@@ -1,0 +1,134 @@
+#!/sbin/sh
+umask 022
+
+OUTFD=$2
+ZIPFILE=$3
+
+TARGET_DIR="__TARGET_DIR__"
+TARGET_APK="__TARGET_APK__"
+PKG_NAME="__PKG_NAME__"
+COMPAT_MODE="__COMPAT_MODE__"
+
+ui_print() {
+  if [ -n "$OUTFD" ] && [ "$OUTFD" != "1" ] && [ -e "/proc/self/fd/$OUTFD" ]; then
+    echo "ui_print $1" >> "/proc/self/fd/$OUTFD"
+    echo "ui_print" >> "/proc/self/fd/$OUTFD"
+  else
+    echo "$1"
+  fi
+}
+
+abort() {
+  ui_print "! ABORT: $1"
+  rm -rf /tmp/sysapp_work
+  exit 1
+}
+
+ui_print "========================================"
+ui_print " ColorOS System App Replacer ($COMPAT_MODE)"
+ui_print "========================================"
+
+if ps 2>/dev/null | grep -q '[z]ygote' || ps -A 2>/dev/null | grep -q '[z]ygote'; then
+  abort "Flash this ZIP inside Custom Recovery (PBRP/TWRP), not booted Android."
+fi
+
+rm -rf /tmp/sysapp_work
+mkdir -p /tmp/sysapp_work
+unzip -o "$ZIPFILE" "payload/replacement.apk" -d /tmp/sysapp_work >/dev/null 2>&1
+NEW_APK="/tmp/sysapp_work/payload/replacement.apk"
+[ -s "$NEW_APK" ] || abort "Bundled replacement.apk missing or empty inside ZIP."
+unzip -l "$NEW_APK" AndroidManifest.xml >/dev/null 2>&1 || abort "Invalid APK (missing AndroidManifest.xml)."
+
+mount /data 2>/dev/null
+mount -o rw /system_root 2>/dev/null
+mount -o rw,remount /system_root 2>/dev/null
+mount -o rw /system 2>/dev/null
+mount -o rw,remount /system 2>/dev/null
+
+if [ -f /system_root/system/build.prop ]; then
+  SYS=/system_root/system
+elif [ -f /system/build.prop ]; then
+  SYS=/system
+else
+  abort "Incompatible partition layout: could not mount /system read-write."
+fi
+
+touch "$SYS/.rw_test" 2>/dev/null || abort "System partition is read-only (super/logical read-only block)."
+rm -f "$SYS/.rw_test"
+
+DEV=$(grep -m1 '^ro.product.device=' "$SYS/build.prop" | cut -d= -f2)
+MOD=$(grep -m1 '^ro.product.model=' "$SYS/build.prop" | cut -d= -f2)
+BRAND=$(grep -m1 '^ro.product.brand=' "$SYS/build.prop" | cut -d= -f2)
+SDK=$(grep -m1 '^ro.build.version.sdk=' "$SYS/build.prop" | cut -d= -f2)
+COLOROS_VER=$(grep -m1 '^ro.build.version.opporom=' "$SYS/build.prop" | cut -d= -f2)
+
+ui_print "- Device: $BRAND $MOD ($DEV) | SDK $SDK | ROM $COLOROS_VER"
+
+if [ "$COMPAT_MODE" = "CPH2015_STRICT" ]; then
+  [ "$SDK" = "28" ] || abort "Expected SDK 28 (Android 9), found SDK $SDK."
+  if [ "$DEV" != "OP4C7D" ] && [ "$MOD" != "CPH2015" ]; then
+    abort "Expected CPH2015 / OP4C7D, found $MOD ($DEV)."
+  fi
+else
+  [ -n "$SDK" ] && [ "$SDK" -ge 28 ] 2>/dev/null || abort "Unsupported Android SDK ($SDK). Requires SDK 28+."
+  if [ -z "$COLOROS_VER" ] && [ "$BRAND" != "OPPO" ] && [ "$BRAND" != "realme" ]; then
+    abort "Non-ColorOS/Oppo/Realme ROM detected ($BRAND). Aborting for safety."
+  fi
+fi
+
+case "$TARGET_DIR" in
+  app/*|priv-app/*) ;;
+  *) abort "Invalid TARGET_DIR ($TARGET_DIR)." ;;
+esac
+
+FULL_TARGET="$SYS/$TARGET_DIR"
+[ -d "$FULL_TARGET" ] || abort "Target system app folder does not exist: $FULL_TARGET"
+
+NEW_KB=$(( ($(wc -c < "$NEW_APK") + 1023) / 1024 ))
+OLD_KB=$(du -sk "$FULL_TARGET" | awk '{print $1}')
+FREE_KB=$(df -k "$SYS" | tail -n 1 | awk '{print $4}')
+NEED_KB=$(( NEW_KB + 10240 ))
+if [ $(( FREE_KB + OLD_KB )) -lt $NEED_KB ]; then
+  abort "Insufficient free space on /system (need ${NEED_KB}KB)."
+fi
+
+TS=$(date +%Y%m%d_%H%M%S)
+BKDIR="/data/media/0/Download/sysapp_backup/$TS"
+if mkdir -p "$BKDIR" 2>/dev/null; then
+  ui_print "- Backing up original to /sdcard/Download/sysapp_backup/$TS"
+  cp -af "$FULL_TARGET" "$BKDIR/" || abort "Backup failed; aborting before modifying /system."
+  [ -f "$SYS/etc/security/pl.fs" ] && cp -af "$SYS/etc/security/pl.fs" "$BKDIR/pl.fs.bak"
+else
+  ui_print "! Warning: /data not decrypted; skipping /sdcard backup."
+fi
+
+ui_print "- Replacing $TARGET_DIR/$TARGET_APK ..."
+rm -rf "$FULL_TARGET"
+mkdir -p "$FULL_TARGET"
+cp -f "$NEW_APK" "$FULL_TARGET/$TARGET_APK" || abort "Failed to copy replacement APK."
+
+if unzip -l "$NEW_APK" 'lib/arm64-v8a/*.so' >/dev/null 2>&1; then
+  mkdir -p "$FULL_TARGET/lib/arm64"
+  unzip -j -o "$NEW_APK" 'lib/arm64-v8a/*.so' -d "$FULL_TARGET/lib/arm64" >/dev/null 2>&1
+  ui_print "- Extracted arm64-v8a native libraries"
+elif unzip -l "$NEW_APK" 'lib/armeabi-v7a/*.so' >/dev/null 2>&1; then
+  mkdir -p "$FULL_TARGET/lib/arm"
+  unzip -j -o "$NEW_APK" 'lib/armeabi-v7a/*.so' -d "$FULL_TARGET/lib/arm" >/dev/null 2>&1
+  ui_print "- Extracted armeabi-v7a native libraries"
+fi
+
+chown -R 0:0 "$FULL_TARGET"
+find "$FULL_TARGET" -type d -exec chmod 0755 {} +
+find "$FULL_TARGET" -type f -exec chmod 0644 {} +
+chcon -R u:object_r:system_file:s0 "$FULL_TARGET" 2>/dev/null
+
+rm -rf /data/system/package_cache/* 2>/dev/null
+if [ -n "$PKG_NAME" ] && [ -d "/data/data/$PKG_NAME" ]; then
+  rm -rf "/data/data/$PKG_NAME"
+  ui_print "- Cleared old app data for $PKG_NAME"
+fi
+
+rm -rf /tmp/sysapp_work
+sync
+ui_print "- Done! Reboot System now."
+exit 0

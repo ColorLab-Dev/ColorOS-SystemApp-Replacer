@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColorOS System App Replacer Builder</title>
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 560px; margin: 2rem auto; padding: 0 1rem; background: #111; color: #eee; }
+    label { display: block; margin-top: 1rem; font-weight: 600; font-size: 0.9rem; }
+    input, select, button { width: 100%; padding: 0.6rem; margin-top: 0.3rem; border-radius: 6px; border: 1px solid #333; background: #1c1c1c; color: #fff; box-sizing: border-box; }
+    button { margin-top: 1.5rem; background: #2563eb; border: none; font-weight: 700; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    #status { margin-top: 1rem; font-size: 0.9rem; color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <h2>ColorOS System App Replacer</h2>
+  <p style="color:#aaa;font-size:0.9rem;">Generates a recovery-flashable ZIP locally in your browser. No files are uploaded.</p>
+
+  <label>Target System App Folder</label>
+  <select id="targetSelect" onchange="document.getElementById('customWrap').style.display=this.value==='custom'?'block':'none'">
+    <option value="app/LatinImeGoogle">app/LatinImeGoogle</option>
+    <option value="app/OppoBrowser">app/OppoBrowser</option>
+    <option value="app/Calculator2">app/Calculator2</option>
+    <option value="priv-app/OppoMusic">priv-app/OppoMusic</option>
+    <option value="custom">Custom...</option>
+  </select>
+
+  <div id="customWrap" style="display:none;">
+    <label>Custom Target Folder (e.g. app/MyApp)</label>
+    <input id="customDir" placeholder="app/ExactFolderName" />
+  </div>
+
+  <label>Exact Target APK Filename</label>
+  <input id="targetApk" value="LatinImeGoogle.apk" />
+
+  <label>Old Package Name to Wipe /data/data (optional)</label>
+  <input id="pkgName" placeholder="com.example.oldpkg" />
+
+  <label>Compatibility Mode</label>
+  <select id="compatMode">
+    <option value="CPH2015_STRICT">CPH2015_STRICT (Android 9 / SDK 28 only)</option>
+    <option value="COLOROS_MULTI_OS">COLOROS_MULTI_OS (ColorOS SDK 28+)</option>
+  </select>
+
+  <label>Replacement APK File</label>
+  <input id="apkFile" type="file" accept=".apk" />
+
+  <button onclick="buildZip()">Build Recovery ZIP</button>
+  <div id="status"></div>
+
+  <script>
+    async function buildZip() {
+      const status = document.getElementById('status');
+      const sel = document.getElementById('targetSelect').value;
+      const targetDir = sel === 'custom' ? document.getElementById('customDir').value.trim() : sel;
+      const targetApk = document.getElementById('targetApk').value.trim();
+      const pkgName = document.getElementById('pkgName').value.trim();
+      const compatMode = document.getElementById('compatMode').value;
+      const file = document.getElementById('apkFile').files[0];
+
+      if (!targetDir.startsWith('app/') && !targetDir.startsWith('priv-app/')) {
+        status.textContent = 'Error: Target folder must start with app/ or priv-app/.';
+        return;
+      }
+      if (!targetApk || !file) {
+        status.textContent = 'Error: Provide Target APK filename and select a replacement .apk file.';
+        return;
+      }
+
+      status.textContent = 'Building ZIP...';
+      try {
+        const res = await fetch('./update-binary.template');
+        if (!res.ok) throw new Error('Could not load update-binary.template');
+        let tpl = await res.text();
+        tpl = tpl.replaceAll('__TARGET_DIR__', targetDir)
+                 .replaceAll('__TARGET_APK__', targetApk)
+                 .replaceAll('__PKG_NAME__', pkgName)
+                 .replaceAll('__COMPAT_MODE__', compatMode);
+
+        const enc = new TextEncoder();
+        const apkBytes = new Uint8Array(await file.arrayBuffer());
+        const zipped = fflate.zipSync({
+          'META-INF/com/google/android/update-binary': [enc.encode(tpl), { level: 9 }],
+          'META-INF/com/google/android/updater-script': [enc.encode('#MAGISK\n'), { level: 9 }],
+          'payload/replacement.apk': [apkBytes, { level: 0 }]
+        });
+
+        const blob = new Blob([zipped], { type: 'application/zip' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `Replace_${targetDir.replaceAll('/', '_')}_${compatMode}.zip`;
+        a.click();
+        status.textContent = 'Done! Downloaded ' + a.download;
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>

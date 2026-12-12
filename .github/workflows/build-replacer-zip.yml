@@ -1,0 +1,113 @@
+name: Build System App Replacer ZIP
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_dir:
+        description: '1. Select System App Folder to Replace'
+        required: true
+        type: choice
+        default: 'app/LatinImeGoogle'
+        options:
+          - app/LatinImeGoogle
+          - app/OppoBrowser
+          - app/Calculator2
+          - priv-app/OppoMusic
+          - custom
+      custom_target_dir:
+        description: '2. Custom Target Folder (only if "custom" selected above, e.g. app/FolderName)'
+        required: false
+        type: string
+        default: ''
+      target_apk_name:
+        description: '3. Exact Target APK Filename in /system (e.g. LatinImeGoogle.apk)'
+        required: true
+        type: string
+        default: 'LatinImeGoogle.apk'
+      old_package_name:
+        description: '4. Old Package Name to wipe /data/data (optional)'
+        required: false
+        type: string
+        default: ''
+      new_apk_url:
+        description: '5. Direct URL to Replacement APK (leave blank to use input/replacement.apk)'
+        required: false
+        type: string
+        default: ''
+      compatibility_mode:
+        description: '6. Device & OS Guard Mode (aborts if incompatible)'
+        required: true
+        type: choice
+        default: 'CPH2015_STRICT'
+        options:
+          - CPH2015_STRICT
+          - COLOROS_MULTI_OS
+
+permissions:
+  contents: write
+
+jobs:
+  build-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare replacement APK and validate inputs
+        id: prep
+        run: |
+          set -euo pipefail
+          mkdir -p build/payload build/META-INF/com/google/android
+
+          if [ "${{ inputs.target_dir }}" = "custom" ]; then
+            RESOLVED_DIR="${{ inputs.custom_target_dir }}"
+          else
+            RESOLVED_DIR="${{ inputs.target_dir }}"
+          fi
+
+          [ -n "$RESOLVED_DIR" ] || { echo "::error::Custom target folder cannot be empty."; exit 1; }
+          case "$RESOLVED_DIR" in
+            app/*|priv-app/*) ;;
+            *) echo "::error::Target folder must start with app/ or priv-app/"; exit 1 ;;
+          esac
+
+          if [ -n "${{ inputs.new_apk_url }}" ]; then
+            curl -fL "${{ inputs.new_apk_url }}" -o build/payload/replacement.apk
+          elif [ -f "input/replacement.apk" ]; then
+            cp input/replacement.apk build/payload/replacement.apk
+          else
+            echo "::error::Provide a direct APK URL or commit input/replacement.apk first."
+            exit 1
+          fi
+
+          unzip -l build/payload/replacement.apk AndroidManifest.xml >/dev/null
+          echo "resolved_dir=$RESOLVED_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Generate update-binary with baked configuration
+        run: |
+          set -euo pipefail
+          cp scripts/update-binary.template build/META-INF/com/google/android/update-binary
+          sed -i "s|__TARGET_DIR__|${{ steps.prep.outputs.resolved_dir }}|g" build/META-INF/com/google/android/update-binary
+          sed -i "s|__TARGET_APK__|${{ inputs.target_apk_name }}|g" build/META-INF/com/google/android/update-binary
+          sed -i "s|__PKG_NAME__|${{ inputs.old_package_name }}|g" build/META-INF/com/google/android/update-binary
+          sed -i "s|__COMPAT_MODE__|${{ inputs.compatibility_mode }}|g" build/META-INF/com/google/android/update-binary
+          printf '#MAGISK\n' > build/META-INF/com/google/android/updater-script
+          chmod 0755 build/META-INF/com/google/android/update-binary
+
+      - name: Package recovery-flashable ZIP
+        id: pkg
+        run: |
+          set -euo pipefail
+          SAFE_NAME=$(echo "${{ steps.prep.outputs.resolved_dir }}" | tr '/' '_')
+          ZIP_NAME="Replace_${SAFE_NAME}_${{ inputs.compatibility_mode }}.zip"
+          cd build
+          zip -r9 "../$ZIP_NAME" META-INF payload
+          cd ..
+          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload flashable ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.zip_name }}
+          path: ${{ steps.pkg.outputs.zip_name }}
+          retention-days: 30
