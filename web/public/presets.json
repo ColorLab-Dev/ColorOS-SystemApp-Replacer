@@ -1,0 +1,74 @@
+[
+  {
+    "value": "app/LatinImeGoogle",
+    "label": "app/LatinImeGoogle",
+    "sub": "Keyboard (Gboard)",
+    "apk": "LatinImeGoogle.apk",
+    "pkg": "com.google.android.inputmethod.latin",
+    "risk": "safe",
+    "note": "Ideal for replacing stock keyboard with HeliBoard, OpenBoard, or FlorisBoard."
+  },
+  {
+    "value": "app/OppoBrowser",
+    "label": "app/OppoBrowser",
+    "sub": "ColorOS Browser",
+    "apk": "OppoBrowser.apk",
+    "pkg": "com.heytap.browser",
+    "risk": "safe",
+    "note": "Safe to replace or debloat; no core OS dependency."
+  },
+  {
+    "value": "app/Calculator2",
+    "label": "app/Calculator2",
+    "sub": "ColorOS Calculator",
+    "apk": "Calculator2.apk",
+    "pkg": "com.coloros.calculator",
+    "risk": "safe",
+    "note": "Standalone utility app; safe to replace or debloat."
+  },
+  {
+    "value": "app/OppoCompass2",
+    "label": "app/OppoCompass2",
+    "sub": "ColorOS Compass",
+    "apk": "OppoCompass2.apk",
+    "pkg": "com.coloros.compass2",
+    "risk": "safe",
+    "note": "Standalone sensor utility; safe to debloat or replace."
+  },
+  {
+    "value": "app/ColorDirectService",
+    "label": "app/ColorDirectService",
+    "sub": "Smart Assistant / Breeno",
+    "apk": "AUTO",
+    "pkg": "com.coloros.directui",
+    "risk": "safe",
+    "note": "Common ColorOS bloatware target for Safe Debloat."
+  },
+  {
+    "value": "priv-app/OppoMusic",
+    "label": "priv-app/OppoMusic",
+    "sub": "ColorOS Music Player",
+    "apk": "OppoMusic.apk",
+    "pkg": "com.oppo.music",
+    "risk": "caution",
+    "note": "Lives in priv-app/. Replacement APK should not require undeclared privileged permissions on Android 9."
+  },
+  {
+    "value": "priv-app/OppoFileManager",
+    "label": "priv-app/OppoFileManager",
+    "sub": "ColorOS File Manager",
+    "apk": "OppoFileManager.apk",
+    "pkg": "com.coloros.filemanager",
+    "risk": "caution",
+    "note": "Lives in priv-app/. Keep a Rollback ZIP ready before replacing."
+  },
+  {
+    "value": "custom",
+    "label": "Custom Folder…",
+    "sub": "Any app/ or priv-app/ path",
+    "apk": "AUTO",
+    "pkg": "",
+    "risk": "caution",
+    "note": "Verify exact path via 'adb shell ls /system/app' or '/system/priv-app' first."
+  }
+]
