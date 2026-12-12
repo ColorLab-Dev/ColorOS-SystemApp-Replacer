@@ -24,7 +24,7 @@
       --text: #f8fafc;
       --muted: rgba(226, 232, 240, 0.78);
       --glass-fill: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(15,22,38,0.52) 55%, rgba(255,255,255,0.08) 100%);
-      --glass-pop: rgba(13, 19, 34, 0.92);
+      --glass-pop: rgba(10, 15, 28, 0.78);
       --glass-border: rgba(255, 255, 255, 0.26);
       --glass-inner-shadow:
         inset 0 1.5px 0 rgba(255, 255, 255, 0.56),
@@ -67,7 +67,7 @@
       --text: #0f172a;
       --muted: rgba(15, 23, 42, 0.72);
       --glass-fill: linear-gradient(145deg, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.32) 55%, rgba(255,255,255,0.48) 100%);
-      --glass-pop: rgba(248, 251, 255, 0.94);
+      --glass-pop: rgba(246, 250, 255, 0.84);
       --glass-border: rgba(255, 255, 255, 0.84);
       --glass-inner-shadow:
         inset 0 2px 1px rgba(255, 255, 255, 0.95),
@@ -158,7 +158,7 @@
       opacity: 0.65; transition: opacity 260ms var(--ease);
     }
     .liquid:hover > .rim-fx { opacity: 1; }
-    .liquid > *:not(.liquid-bg):not(.rim-fx):not(.card-sheen) { position: relative; z-index: 1; }
+    .liquid > :where(*:not(.liquid-bg):not(.rim-fx):not(.card-sheen)) { position: relative; z-index: 1; }
 
     /* Top Toolbar */
     .toolbar {
@@ -250,7 +250,7 @@
 
     /* Glass Fields & Inputs */
     .field { position: relative; margin-bottom: 1rem; }
-    .field.open-select { z-index: 90; }
+    .field.open-select { z-index: 200 !important; }
     .field label { display: block; font-size: 0.79rem; font-weight: 650; color: var(--text); opacity: 0.92; margin: 0 0 0.38rem 0.3rem; }
     .input-shell {
       position: relative; display: flex; align-items: center; gap: 0.55rem; height: 46px; padding: 0 0.9rem;
