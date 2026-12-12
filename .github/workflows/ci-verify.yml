@@ -1,0 +1,45 @@
+name: Verify Scripts, Presets & Privacy
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check POSIX shell and Bash syntax
+        run: |
+          sh -n scripts/update-binary.template
+          bash -n scripts/make_replacer_zip.sh
+
+      - name: Verify update-binary template stays synced between scripts/ and docs/
+        run: |
+          diff -u scripts/update-binary.template docs/update-binary.template
+
+      - name: Validate docs/presets.json schema
+        run: |
+          python3 - << 'PY'
+          import json
+          data = json.load(open("docs/presets.json", encoding="utf-8"))
+          assert isinstance(data, list) and len(data) >= 2
+          for item in data:
+              for key in ("value", "label", "sub", "apk", "risk"):
+                  assert key in item, f"Missing {key}"
+              if item["value"] != "custom":
+                  assert item["value"].startswith(("app/", "priv-app/")), f"Bad path: {item['value']}"
+          print(f"Validated {len(data)} presets cleanly.")
+          PY
+
+      - name: Enforce zero external CDN/API dependencies in docs/index.html
+        run: |
+          if grep -E 'src="https?://|href="https?://.*(\.css|\.js)' docs/index.html; then
+            echo "::error::External script/style URL detected in docs/index.html! Keep all assets self-hosted."
+            exit 1
+          fi
+          test -s docs/fflate.min.js
+          echo "Privacy check passed: 100% self-hosted assets."

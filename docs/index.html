@@ -7,7 +7,7 @@
   <script src="./fflate.min.js"></script>
   <style>
     :root {
-      --bg: #07090f;
+      --bg: #070a12;
       --text: #f3f6fc;
       --muted: rgba(226, 232, 240, 0.72);
       --blue: #0a6cff;
@@ -15,6 +15,7 @@
       --blue-light: #5aa9ff;
       --blue-pale: #d6e9ff;
       --ok: #30d158;
+      --warn: #ff9f0a;
       --err: #ff453a;
       --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
       --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -27,35 +28,29 @@
       -webkit-font-smoothing: antialiased; overflow-x: hidden;
     }
 
-    /* Live Marquee Colour Pills behind Glass (sharp edges so rim refraction visibly bends them) */
-    .marquee-stage {
-      position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px;
-      pointer-events: none; z-index: 0; opacity: 0.72; transition: opacity 400ms var(--ease);
-      mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+    /* Smooth Silk Aurora Backdrop */
+    .aurora-bg {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 15%, rgba(14, 116, 255, 0.34), transparent 46%),
+        radial-gradient(circle at 82% 24%, rgba(99, 102, 241, 0.28), transparent 48%),
+        radial-gradient(circle at 52% 85%, rgba(6, 182, 212, 0.22), transparent 52%),
+        linear-gradient(160deg, #060913 0%, #0b1120 55%, #070b16 100%);
     }
-    .marquee-stage.off { opacity: 0; }
-    .marquee-row { display: flex; width: max-content; animation: glassMarquee var(--dur, 40s) linear infinite; }
-    .marquee-row.rev { animation-direction: reverse; }
-    .marquee-half { display: flex; gap: 14px; padding-right: 14px; }
-    .marquee-pill { width: 104px; height: 48px; border-radius: 999px; flex-shrink: 0; }
-    @keyframes glassMarquee {
-      from { transform: translate3d(0, 0, 0); }
-      to { transform: translate3d(-50%, 0, 0); }
+    .aurora-blob {
+      position: absolute; border-radius: 50%; filter: blur(95px);
+      animation: auroraDrift 18s ease-in-out infinite alternate;
     }
-    @media (prefers-reduced-motion: reduce) { .marquee-row { animation: none; } }
+    .aurora-blob.one { width: 520px; height: 520px; background: rgba(10, 108, 255, 0.30); top: -140px; left: -100px; }
+    .aurora-blob.two { width: 480px; height: 480px; background: rgba(139, 92, 246, 0.24); bottom: -140px; right: -90px; animation-delay: -7s; }
+    .aurora-blob.three { width: 380px; height: 380px; background: rgba(14, 165, 233, 0.20); top: 42%; left: 48%; animation-delay: -12s; }
+    .aurora-bg.paused .aurora-blob { animation-play-state: paused; }
+    @keyframes auroraDrift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(44px, -32px, 0) scale(1.12); }
+    }
+    @media (prefers-reduced-motion: reduce) { .aurora-blob { animation: none; } }
 
-    /* Fading fine grid behind glass */
-    .bg-grid {
-      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      display: grid; grid-template-columns: repeat(15, 44px);
-      pointer-events: none; z-index: 0;
-    }
-    .bg-grid span { position: relative; width: 44px; height: 44px; }
-    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.22); }
-    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.22); }
-
-    /* Blue sweep wave on GlassActionButton success */
     #sweepLayer { position: fixed; inset: 0; pointer-events: none; z-index: 120; overflow: hidden; }
     .sweep-ring {
       position: absolute; border-radius: 50%; transform: translate(-50%, -50%) scale(0);
@@ -68,71 +63,68 @@
       100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
     }
 
-    .app { position: relative; z-index: 2; max-width: 660px; margin: 0 auto; padding: 1.25rem 1rem 4.5rem; }
+    .app { position: relative; z-index: 2; max-width: 680px; margin: 0 auto; padding: 1.25rem 1rem 4.5rem; }
 
-    /* Optical Liquid Glass Surface (Curved Bezel Displacement + Frosted Saturation + Specular Rim) */
-    .liquid-glass {
-      background: linear-gradient(150deg, rgba(255, 255, 255, 0.16) 0%, rgba(16, 22, 36, 0.52) 52%, rgba(255, 255, 255, 0.10) 100%);
-      backdrop-filter: blur(16px) saturate(210%) brightness(1.1);
-      -webkit-backdrop-filter: blur(16px) saturate(210%) brightness(1.1);
-      border: 1px solid rgba(255, 255, 255, 0.30);
+    /* Thick Frosted Glassmorphism */
+    .glass {
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(16, 22, 38, 0.60) 100%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       box-shadow:
-        inset 0 1.5px 0 0 rgba(255, 255, 255, 0.62),
-        inset 0 -1.5px 0 0 rgba(255, 255, 255, 0.16),
-        inset 1.5px 0 0 0 rgba(255, 255, 255, 0.28),
-        inset -1px 0 0 0 rgba(255, 255, 255, 0.14),
-        0 24px 48px -14px rgba(0, 0, 0, 0.72);
-    }
-    .liquid-glass.refract-ready {
-      backdrop-filter: url(#bezel-refract) blur(14px) saturate(215%) brightness(1.1);
+        inset 0 1.5px 0 0 rgba(255, 255, 255, 0.44),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.08),
+        0 24px 48px -14px rgba(0, 0, 0, 0.68);
     }
 
     /* Top Toolbar */
     .toolbar {
       position: relative; z-index: 60;
-      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
       height: 54px; padding: 0 0.5rem; margin-bottom: 1.25rem; border-radius: 999px;
     }
-    .brand { display: flex; align-items: center; gap: 0.5rem; padding-left: 0.65rem; font-size: 0.9rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
+    .brand { display: flex; align-items: center; gap: 0.5rem; padding-left: 0.65rem; font-size: 0.88rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
     .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
 
-    /* Sliding-Lens GlassTabs */
+    /* 3-Segment Sliding-Lens GlassTabs */
     .glass-tabs {
-      position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px;
-      border-radius: 999px; background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.18);
+      position: relative; display: inline-grid; grid-template-columns: repeat(3, 1fr); padding: 3px;
+      border-radius: 999px; background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.16);
     }
     .tab-lens {
-      position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: calc(100% - 6px);
+      position: absolute; top: 3px; left: 3px; width: calc((100% - 6px) / 3); height: calc(100% - 6px);
       border-radius: 999px; pointer-events: none;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12));
-      border: 1px solid rgba(255, 255, 255, 0.44);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 14px rgba(0, 0, 0, 0.38);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.10));
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.60), 0 6px 14px rgba(0, 0, 0, 0.35);
       transition: transform 340ms var(--spring);
     }
+    .glass-tabs[data-active="REPLACE"] .tab-lens { transform: translateX(0%); }
     .glass-tabs[data-active="RESTORE"] .tab-lens { transform: translateX(100%); }
+    .glass-tabs[data-active="DEBLOAT"] .tab-lens { transform: translateX(200%); }
     .glass-tabs button {
       position: relative; z-index: 1; border: none; background: transparent; color: var(--muted);
-      font-size: 0.82rem; font-weight: 650; padding: 0.44rem 1.05rem; border-radius: 999px;
-      cursor: pointer; transition: color 200ms var(--ease);
+      font-size: 0.8rem; font-weight: 650; padding: 0.44rem 0.9rem; border-radius: 999px;
+      cursor: pointer; transition: color 200ms var(--ease); white-space: nowrap;
     }
     .glass-tabs button.active { color: #fff; }
 
     /* GlassMenu */
     .menu-wrap { position: relative; }
     .icon-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.26);
-      background: rgba(255, 255, 255, 0.10); color: var(--text); display: grid; place-items: center;
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08); color: var(--text); display: grid; place-items: center;
       cursor: pointer; transition: transform 220ms var(--spring), background 180ms var(--ease);
     }
-    .icon-btn:hover { background: rgba(255, 255, 255, 0.20); transform: scale(1.07); }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.18); transform: scale(1.07); }
     .icon-btn:active { transform: scale(0.92); }
     .menu-pop {
-      position: absolute; right: 0; top: 48px; width: 248px; border-radius: 22px; padding: 6px;
-      background: linear-gradient(155deg, rgba(28, 36, 56, 0.82), rgba(14, 19, 32, 0.80));
-      backdrop-filter: blur(26px) saturate(210%);
-      -webkit-backdrop-filter: blur(26px) saturate(210%);
-      border: 1px solid rgba(255, 255, 255, 0.30);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 26px 54px -12px rgba(0, 0, 0, 0.85);
+      position: absolute; right: 0; top: 48px; width: 256px; border-radius: 22px; padding: 6px;
+      background: linear-gradient(155deg, rgba(28, 36, 56, 0.88), rgba(14, 19, 32, 0.86));
+      backdrop-filter: blur(28px) saturate(200%);
+      -webkit-backdrop-filter: blur(28px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.46), 0 26px 54px -12px rgba(0, 0, 0, 0.85);
       opacity: 0; transform: translateY(-10px) scale(0.92); transform-origin: top right;
       pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 90;
     }
@@ -143,57 +135,69 @@
       font-size: 0.84rem; font-weight: 500; text-align: left; cursor: pointer;
       transition: background 150ms var(--ease), transform 160ms var(--spring);
     }
-    .menu-item:hover { background: rgba(255, 255, 255, 0.14); }
+    .menu-item:hover { background: rgba(255, 255, 255, 0.13); }
     .menu-item:active { transform: scale(0.96); }
     .menu-item.destructive { color: #ff6961; }
     .menu-item.destructive:hover { background: rgba(255, 69, 58, 0.18); }
     .menu-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.9; }
-    .menu-sep { height: 1px; background: rgba(255, 255, 255, 0.15); margin: 5px 8px; }
+    .menu-sep { height: 1px; background: rgba(255, 255, 255, 0.14); margin: 5px 8px; }
 
-    /* Main GlassCard */
+    /* Main Card */
     .card { position: relative; z-index: 20; border-radius: 28px; padding: 1.45rem; margin-bottom: 1.15rem; overflow: visible; }
     .card-glare { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
     .card-glare::before {
       content: ""; position: absolute; inset: 0;
-      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.24), rgba(90,169,255,0.09) 35%, transparent 68%);
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.20), rgba(90,169,255,0.07) 38%, transparent 68%);
       opacity: 0; transition: opacity 250ms var(--ease);
     }
     .card:hover .card-glare::before { opacity: 1; }
     .card > *:not(.card-glare) { position: relative; z-index: 1; }
-    .card-head { margin-bottom: 1.15rem; }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 1.15rem; flex-wrap: wrap; }
     .card-head h1 { margin: 0 0 0.25rem; font-size: 1.32rem; font-weight: 700; letter-spacing: -0.02em; }
-    .card-head p { margin: 0; font-size: 0.86rem; color: var(--muted); }
+    .card-head p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+    .privacy-tag {
+      font-size: 0.72rem; font-weight: 650; padding: 0.3rem 0.65rem; border-radius: 999px;
+      background: rgba(48, 209, 88, 0.14); border: 1px solid rgba(48, 209, 88, 0.35); color: #a7f3d0;
+      white-space: nowrap;
+    }
 
-    /* Field + GlassInput */
+    /* Field + Inputs */
     .field { position: relative; margin-bottom: 1rem; }
     .field.open-select { z-index: 80; }
     .field label { display: block; font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.88); margin: 0 0 0.38rem 0.25rem; }
     .input-shell {
       position: relative; display: flex; align-items: center; gap: 0.55rem; height: 46px; padding: 0 0.85rem;
-      border-radius: 16px; background: rgba(10, 14, 24, 0.56); border: 1px solid rgba(255,255,255,0.20);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); transition: border-color 180ms, box-shadow 180ms, background 180ms;
+      border-radius: 16px; background: rgba(10, 14, 24, 0.54); border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16); transition: border-color 180ms, box-shadow 180ms, background 180ms;
     }
-    .input-shell:hover { border-color: rgba(255,255,255,0.34); background: rgba(14, 20, 34, 0.66); }
-    .input-shell:focus-within { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(10,108,255,0.26), inset 0 1px 0 rgba(255,255,255,0.24); }
+    .input-shell:hover { border-color: rgba(255,255,255,0.32); background: rgba(14, 20, 34, 0.64); }
+    .input-shell:focus-within { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(10,108,255,0.24), inset 0 1px 0 rgba(255,255,255,0.22); }
     .input-shell svg { width: 17px; height: 17px; color: var(--muted); flex-shrink: 0; }
-    .input-shell input {
-      width: 100%; height: 100%; border: none; outline: none; background: transparent; color: var(--text);
-      font-size: 0.9rem; font-family: inherit;
-    }
+    .input-shell input { width: 100%; height: 100%; border: none; outline: none; background: transparent; color: var(--text); font-size: 0.9rem; font-family: inherit; }
     .input-shell input:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    /* Custom Liquid GlassSelect */
+    /* Risk Note Pill under target selector */
+    .risk-bar {
+      margin-top: 0.45rem; padding: 0.48rem 0.72rem; border-radius: 12px; font-size: 0.77rem; line-height: 1.4;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .risk-bar.safe { background: rgba(48, 209, 88, 0.10); border: 1px solid rgba(48, 209, 88, 0.28); color: #bbf7d0; }
+    .risk-bar.caution { background: rgba(255, 159, 10, 0.12); border: 1px solid rgba(255, 159, 10, 0.34); color: #fde68a; }
+    .risk-badge { font-weight: 700; text-transform: uppercase; font-size: 0.68rem; padding: 0.14rem 0.42rem; border-radius: 6px; flex-shrink: 0; }
+    .risk-bar.safe .risk-badge { background: rgba(48, 209, 88, 0.25); color: #4ade80; }
+    .risk-bar.caution .risk-badge { background: rgba(255, 159, 10, 0.26); color: #fbbf24; }
+
+    /* Custom GlassSelect */
     .gselect { position: relative; }
     .gselect-trigger {
       width: 100%; height: 46px; padding: 0 0.9rem; border-radius: 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
-      background: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05));
-      border: 1px solid rgba(255,255,255,0.24);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32);
+      background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
       color: var(--text); font-size: 0.9rem; font-family: inherit; cursor: pointer; text-align: left;
       transition: transform 180ms var(--spring), border-color 180ms, background 180ms;
     }
-    .gselect-trigger:hover { border-color: rgba(255,255,255,0.38); background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.07)); }
+    .gselect-trigger:hover { border-color: rgba(255,255,255,0.36); background: linear-gradient(180deg, rgba(255,255,255,0.17), rgba(255,255,255,0.06)); }
     .gselect-trigger:active { transform: scale(0.985); }
     .gselect-left { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow: hidden; }
     .gselect-left span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -202,28 +206,26 @@
 
     .gselect-pop {
       position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 22px; padding: 6px;
-      background: linear-gradient(155deg, rgba(28, 36, 56, 0.84), rgba(14, 19, 32, 0.82));
+      max-height: 290px; overflow-y: auto;
+      background: linear-gradient(155deg, rgba(28, 36, 56, 0.90), rgba(14, 19, 32, 0.88));
       backdrop-filter: blur(28px) saturate(210%);
       -webkit-backdrop-filter: blur(28px) saturate(210%);
-      border: 1px solid rgba(255, 255, 255, 0.30);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.52), 0 28px 56px -12px rgba(0, 0, 0, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.48), 0 28px 56px -12px rgba(0, 0, 0, 0.88);
       opacity: 0; transform: translateY(-10px) scale(0.95); transform-origin: top center;
       pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 95;
     }
-    .gselect.open .gselect-pop {
-      opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
-    }
+    .gselect.open .gselect-pop { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .gselect-opt {
       width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
       padding: 0.62rem 0.8rem; border: 1px solid transparent; border-radius: 13px; background: transparent; color: var(--text);
-      font-size: 0.86rem; text-align: left; cursor: pointer;
+      font-size: 0.85rem; text-align: left; cursor: pointer;
       transition: background 140ms var(--ease), transform 180ms var(--spring), border-color 140ms;
     }
     .gselect-opt:hover { background: rgba(255, 255, 255, 0.13); transform: scale(1.01); }
     .gselect-opt.selected {
       background: linear-gradient(180deg, rgba(10, 108, 255, 0.42), rgba(10, 108, 255, 0.22));
-      border-color: rgba(90, 169, 255, 0.48);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      border-color: rgba(90, 169, 255, 0.48); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
       color: #fff; font-weight: 600;
     }
     .gselect-opt .sub-tag { font-size: 0.74rem; color: var(--muted); font-weight: 400; }
@@ -245,25 +247,25 @@
       opacity: 0; transform: translateY(-6px); pointer-events: none; max-height: 0; overflow: hidden;
       transition: all 220ms var(--ease);
     }
-    .error-pill.show { opacity: 1; transform: translateY(0); max-height: 40px; padding: 0.28rem 0.72rem; margin-top: 0.42rem; }
+    .error-pill.show { opacity: 1; transform: translateY(0); max-height: 44px; padding: 0.28rem 0.72rem; margin-top: 0.42rem; }
 
-    /* Liquid Glass Checkboxes */
-    .check-row { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.35rem 0 1.05rem; }
-    .glass-check { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; user-select: none; font-size: 0.85rem; color: rgba(255,255,255,0.92); }
+    /* Checkboxes */
+    .check-row { display: flex; flex-wrap: wrap; gap: 0.85rem 1.15rem; margin: 0.35rem 0 1.05rem; }
+    .glass-check { display: inline-flex; align-items: center; gap: 0.52rem; cursor: pointer; user-select: none; font-size: 0.83rem; color: rgba(255,255,255,0.92); }
     .glass-check input { display: none; }
     .check-box {
-      width: 21px; height: 21px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.30);
-      background: rgba(255,255,255,0.09); display: grid; place-items: center;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32); transition: all 220ms var(--spring);
+      width: 20px; height: 20px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.08); display: grid; place-items: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.30); transition: all 220ms var(--spring);
     }
     .glass-check.circle .check-box { border-radius: 50%; }
-    .check-box svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 2.8; fill: none; transform: scale(0); transition: transform 220ms var(--spring); }
+    .check-box svg { width: 12px; height: 12px; stroke: #fff; stroke-width: 2.8; fill: none; transform: scale(0); transition: transform 220ms var(--spring); }
     .glass-check input:checked + .check-box { background: var(--blue); border-color: var(--blue-light); box-shadow: 0 0 14px rgba(10,108,255,0.65), inset 0 1px 0 rgba(255,255,255,0.52); }
     .glass-check input:checked + .check-box svg { transform: scale(1); }
 
-    /* Dropzone */
+    /* Dropzone & Inspector Pill */
     .dropzone {
-      border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.28); padding: 1.05rem; text-align: center;
+      border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.26); padding: 1.05rem; text-align: center;
       background: rgba(10, 14, 24, 0.42); cursor: pointer; transition: all 220ms var(--spring);
     }
     .dropzone:hover, .dropzone.drag { border-color: var(--blue-light); background: rgba(10, 108, 255, 0.16); transform: translateY(-1px); }
@@ -271,32 +273,36 @@
     .dropzone .dz-title { font-size: 0.88rem; font-weight: 600; }
     .dropzone .dz-sub { font-size: 0.76rem; color: var(--muted); margin-top: 0.25rem; }
     .apk-pill {
-      margin-top: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 14px; font-size: 0.8rem;
-      background: rgba(48, 209, 88, 0.16); border: 1px solid rgba(48, 209, 88, 0.44);
-      color: #d1fae5; display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;
+      margin-top: 0.6rem; padding: 0.6rem 0.82rem; border-radius: 14px; font-size: 0.78rem;
+      background: rgba(48, 209, 88, 0.13); border: 1px solid rgba(48, 209, 88, 0.38);
+      color: #d1fae5; display: none; flex-direction: column; gap: 0.28rem;
     }
+    .apk-pill .meta-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; }
+    .apk-pill .hash-line { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.71rem; color: rgba(209,250,229,0.78); word-break: break-all; }
+    .apk-pill .warn-inline { color: #fde68a; font-weight: 600; }
 
     /* Live Summary Console */
     .summary {
       border-radius: 16px; padding: 0.78rem 0.9rem; margin: 1rem 0 1.2rem;
-      background: rgba(0, 0, 0, 0.40); border: 1px solid rgba(255,255,255,0.14);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: #cbd5e1; line-height: 1.55;
+      background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(255,255,255,0.14);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.77rem; color: #cbd5e1; line-height: 1.55;
     }
 
-    /* GlassActionButton */
+    /* Action Button */
     .action-row { display: flex; flex-direction: column; align-items: center; gap: 0.65rem; }
     .glass-action {
-      position: relative; width: 100%; height: 50px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.36);
+      position: relative; width: 100%; height: 50px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.34);
       background: linear-gradient(180deg, #1d7bff, #0a6cff 55%, #0754cc);
       color: #fff; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
-      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.58), 0 14px 30px -8px rgba(10,108,255,0.78);
+      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.55), 0 14px 30px -8px rgba(10,108,255,0.75);
       transition: transform 220ms var(--spring), filter 180ms var(--ease), background 300ms var(--ease);
     }
     .glass-action:hover { filter: brightness(1.08); transform: translateY(-2px) scale(1.01); }
     .glass-action:active { transform: translateY(0) scale(0.97); }
     .glass-action.pending { pointer-events: none; }
-    .glass-action.success { background: linear-gradient(180deg, #30d158, #1fa845); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.58), 0 14px 30px -8px rgba(48,209,88,0.68); }
+    .glass-action.debloat-btn { background: linear-gradient(180deg, #ff5e57, #e11d48 60%, #be123c); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.5), 0 14px 30px -8px rgba(225,29,72,0.65); }
+    .glass-action.success { background: linear-gradient(180deg, #30d158, #1fa845); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.55), 0 14px 30px -8px rgba(48,209,88,0.65); }
     .droplet {
       width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.24);
       display: grid; place-items: center; transition: transform 320ms var(--spring), opacity 220ms;
@@ -308,26 +314,50 @@
     }
     .reset-link:hover { color: #fff; }
 
-    /* GlassAccordion */
+    /* Post-Build Companion Drawer (ADB Command + Matching Rollback ZIP) */
+    .post-build {
+      margin-top: 1rem; padding: 0.95rem 1rem; border-radius: 18px;
+      background: rgba(10, 108, 255, 0.12); border: 1px solid rgba(90, 169, 255, 0.34);
+      display: none; flex-direction: column; gap: 0.65rem;
+      animation: toastIn 300ms var(--spring);
+    }
+    .post-build.show { display: flex; }
+    .post-build-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.83rem; font-weight: 650; }
+    .adb-box {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding: 0.55rem 0.72rem; border-radius: 12px; background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255,255,255,0.14); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.73rem;
+      color: #e2e8f0; overflow-x: auto;
+    }
+    .adb-box code { white-space: nowrap; }
+    .mini-btn {
+      border: 1px solid rgba(255,255,255,0.26); background: rgba(255,255,255,0.12); color: #fff;
+      border-radius: 10px; padding: 0.38rem 0.7rem; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+      white-space: nowrap; transition: transform 180ms var(--spring), background 150ms;
+    }
+    .mini-btn:hover { background: rgba(255,255,255,0.22); }
+    .mini-btn:active { transform: scale(0.95); }
+
+    /* Accordion */
     .acc-wrap { position: relative; z-index: 10; border-radius: 26px; padding: 1.15rem; }
     .acc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem; }
     .acc-head strong { font-size: 0.9rem; letter-spacing: -0.01em; }
     .acc-nav { display: flex; gap: 0.4rem; }
     .acc-nav button {
       width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(255,255,255,0.10); color: #fff; cursor: pointer; display: grid; place-items: center;
+      background: rgba(255,255,255,0.09); color: #fff; cursor: pointer; display: grid; place-items: center;
       transition: transform 200ms var(--spring), background 150ms;
     }
-    .acc-nav button:hover { background: rgba(255,255,255,0.20); transform: scale(1.06); }
+    .acc-nav button:hover { background: rgba(255,255,255,0.18); transform: scale(1.06); }
     .acc-nav button:active { transform: scale(0.92); }
     .acc-list { display: flex; flex-direction: column; gap: 0.5rem; }
-    .acc-item { border-radius: 18px; border: 1px solid rgba(255,255,255,0.20); background: rgba(255,255,255,0.06); overflow: hidden; transition: all 260ms var(--ease); }
-    .acc-item.open { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.34); }
+    .acc-item { border-radius: 18px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.05); overflow: hidden; transition: all 260ms var(--ease); }
+    .acc-item.open { background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.32); }
     .acc-trigger { width: 100%; border: none; background: transparent; color: #fff; padding: 0.72rem 0.95rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
     .acc-body { max-height: 0; opacity: 0; padding: 0 0.95rem; font-size: 0.82rem; color: var(--muted); line-height: 1.5; transition: all 260ms var(--ease); }
-    .acc-item.open .acc-body { max-height: 120px; opacity: 1; padding: 0 0.95rem 0.8rem; }
+    .acc-item.open .acc-body { max-height: 140px; opacity: 1; padding: 0 0.95rem 0.8rem; }
 
-    /* GlassToaster */
+    /* Toaster */
     #toaster { position: fixed; top: 16px; right: 16px; z-index: 130; display: flex; flex-direction: column; gap: 0.55rem; width: min(330px, calc(100vw - 32px)); pointer-events: none; }
     .toast {
       pointer-events: auto; border-radius: 18px; padding: 0.78rem 0.9rem;
@@ -339,42 +369,35 @@
     .toast-desc { font-size: 0.76rem; color: var(--muted); margin-top: 0.15rem; }
     .toast-x { border: none; background: rgba(255,255,255,0.16); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 0.75rem; flex-shrink: 0; }
 
-    @media (max-width: 520px) { .brand span { display: none; } }
+    @media (max-width: 560px) {
+      .brand span { display: none; }
+      .glass-tabs button { padding: 0.42rem 0.68rem; font-size: 0.76rem; }
+    }
   </style>
 </head>
 <body>
-  <!-- Procedural Curved-Bezel Optical Displacement Filter (populated by Canvas normal map) -->
-  <svg width="0" height="0" style="position:fixed;pointer-events:none;" aria-hidden="true">
-    <defs>
-      <filter id="bezel-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feImage id="refractMapImg" result="bezelMap" preserveAspectRatio="none" />
-        <feDisplacementMap in="SourceGraphic" in2="bezelMap" scale="28" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
-
-  <!-- Live Marquee Colour Pills behind Glass -->
-  <div id="marqueeStage" class="marquee-stage" aria-hidden="true"></div>
-  <div id="bgGrid" class="bg-grid" aria-hidden="true"></div>
+  <div id="auroraBg" class="aurora-bg" aria-hidden="true">
+    <div class="aurora-blob one"></div>
+    <div class="aurora-blob two"></div>
+    <div class="aurora-blob three"></div>
+  </div>
   <div id="sweepLayer" aria-hidden="true"></div>
   <div id="toaster" aria-live="polite"></div>
 
   <div class="app">
-    <!-- Glass Toolbar -->
-    <header class="toolbar liquid-glass">
+    <header class="toolbar glass">
       <div class="brand">
         <span class="brand-dot"></span>
         <span>ColorOS Replacer</span>
       </div>
 
-      <!-- Sliding-Lens GlassTabs -->
       <div id="modeTabs" class="glass-tabs" data-active="REPLACE" role="tablist" aria-label="Builder Mode">
         <div class="tab-lens"></div>
         <button id="modeReplace" class="active" onclick="setMode('REPLACE')">Replace</button>
         <button id="modeRestore" onclick="setMode('RESTORE')">Rollback</button>
+        <button id="modeDebloat" onclick="setMode('DEBLOAT')">Debloat</button>
       </div>
 
-      <!-- GlassMenu -->
       <div class="menu-wrap">
         <button class="icon-btn" aria-label="More actions" onclick="toggleMenu(event)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
@@ -388,9 +411,9 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Download update-binary
           </button>
-          <button class="menu-item" onclick="toggleMarquee()">
+          <button class="menu-item" onclick="toggleAurora()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
-            <span id="marqueeLabel">Pause live refraction</span>
+            <span id="auroraLabel">Pause backdrop motion</span>
           </button>
           <div class="menu-sep"></div>
           <button class="menu-item destructive" onclick="resetForm()">
@@ -401,83 +424,114 @@
       </div>
     </header>
 
-    <!-- Main Builder Card -->
-    <main class="card liquid-glass">
+    <main class="card glass">
       <div class="card-glare"></div>
       <div class="card-head">
-        <h1 id="cardTitle">Replace System App</h1>
-        <p>100% local &amp; privacy-first. Packaged in your browser via repo-hosted <code>fflate</code>.</p>
+        <div>
+          <h1 id="cardTitle">Replace System App</h1>
+          <p id="cardSub">Packaged locally in your browser via repo-hosted <code>fflate</code> with SHA-256 verification.</p>
+        </div>
+        <span class="privacy-tag">100% Local · Zero Upload</span>
       </div>
 
-      <!-- Custom Liquid GlassSelect: Target System App Folder -->
+      <!-- Rollback Quick Import from Replace_*.zip -->
+      <div class="field" id="restoreImportBox" style="display:none;">
+        <label>Auto-Configure from Previous Replace / Debloat ZIP (optional)</label>
+        <div id="replaceZipDrop" class="dropzone" onclick="document.getElementById('replaceZipFile').click()">
+          <div class="dz-title" id="rzTitle">Drop your Replace_*.zip or Debloat_*.zip here to auto-fill</div>
+          <div class="dz-sub">Reads meta.json / update-binary locally — or pick target manually below</div>
+        </div>
+        <input id="replaceZipFile" type="file" accept=".zip,application/zip" style="display:none;" onchange="handleReplaceZipImport(this.files[0])" />
+        <div id="rzPill" class="apk-pill"></div>
+      </div>
+
+      <!-- Target System App Selector -->
       <div class="field" id="fTarget">
         <label>Target System App Folder</label>
         <div class="gselect" id="selTarget">
           <button type="button" class="gselect-trigger" onclick="toggleSelect('selTarget', event)">
             <span class="gselect-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-              <span id="selTargetLabel">app/LatinImeGoogle (Keyboard)</span>
+              <span id="selTargetLabel">Loading presets…</span>
             </span>
             <svg class="gselect-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           <div class="gselect-pop" id="selTargetPop"></div>
         </div>
+        <div id="riskBar" class="risk-bar safe"></div>
       </div>
 
       <div class="field" id="fCustom" style="display:none;">
         <label for="customDir">Custom Folder Path</label>
         <div class="input-shell">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
-          <input id="customDir" placeholder="app/ExactFolderName or priv-app/ExactFolderName" oninput="clearErr('fCustom'); updateSummary()" />
+          <input id="customDir" placeholder="app/ExactFolderName or priv-app/ExactFolderName" oninput="clearErr('fCustom'); updateRiskBar(); updateSummary()" />
         </div>
         <div class="error-pill" id="err-fCustom">Must start with app/ or priv-app/ (no spaces or ..).</div>
       </div>
 
-      <div id="replaceFields">
-        <div class="check-row">
-          <label class="glass-check">
-            <input type="checkbox" id="chkAutoApk" onchange="toggleAutoApk()" />
-            <span class="check-box"><svg viewBox="0 0 16 16"><polyline points="3.2 8.5 6.5 11.8 12.8 4.5"/></svg></span>
-            Auto-detect stock APK name
-          </label>
-          <label class="glass-check circle">
-            <input type="checkbox" id="chkWipeData" onchange="toggleWipeData()" />
-            <span class="check-box"><svg viewBox="0 0 16 16"><polyline points="3.2 8.5 6.5 11.8 12.8 4.5"/></svg></span>
-            Wipe old /data/data
-          </label>
-        </div>
-
-        <div class="field" id="fApkName">
-          <label for="targetApk">Exact Target APK Filename</label>
-          <div class="input-shell">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            <input id="targetApk" value="LatinImeGoogle.apk" oninput="clearErr('fApkName'); updateSummary()" />
-          </div>
-          <div class="error-pill" id="err-fApkName">Enter a valid APK filename (or enable Auto-detect).</div>
-        </div>
-
-        <div class="field" id="fPkg" style="display:none;">
-          <label for="pkgName">Old Package Name to Wipe</label>
-          <div class="input-shell">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>
-            <input id="pkgName" placeholder="com.google.android.inputmethod.latin" oninput="clearErr('fPkg'); updateSummary()" />
-          </div>
-          <div class="error-pill" id="err-fPkg">Invalid package name characters.</div>
-        </div>
-
-        <div class="field" id="fFile">
-          <label>Replacement APK File</label>
-          <div id="dropzone" class="dropzone" onclick="document.getElementById('apkFile').click()">
-            <div class="dz-title" id="dzTitle">Tap to choose .apk or drag &amp; drop here</div>
-            <div class="dz-sub">Validated locally in browser · Never uploaded</div>
-          </div>
-          <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" style="display:none;" onchange="handleApkSelect(this.files[0])" />
-          <div id="apkPill" class="apk-pill"></div>
-          <div class="error-pill" id="err-fFile">Select a valid .apk containing AndroidManifest.xml.</div>
-        </div>
+      <!-- Checkboxes -->
+      <div class="check-row">
+        <label class="glass-check" id="wrapAutoApk">
+          <input type="checkbox" id="chkAutoApk" onchange="toggleAutoApk()" />
+          <span class="check-box"><svg viewBox="0 0 16 16"><polyline points="3.2 8.5 6.5 11.8 12.8 4.5"/></svg></span>
+          Auto-detect APK name
+        </label>
+        <label class="glass-check circle">
+          <input type="checkbox" id="chkWipeData" onchange="toggleWipeData()" />
+          <span class="check-box"><svg viewBox="0 0 16 16"><polyline points="3.2 8.5 6.5 11.8 12.8 4.5"/></svg></span>
+          Wipe /data/data
+        </label>
+        <label class="glass-check">
+          <input type="checkbox" id="chkDryRun" onchange="updateSummary()" />
+          <span class="check-box"><svg viewBox="0 0 16 16"><polyline points="3.2 8.5 6.5 11.8 12.8 4.5"/></svg></span>
+          Dry-Run (test only)
+        </label>
       </div>
 
-      <!-- Custom Liquid GlassSelect: Compatibility Mode -->
+      <div class="field" id="fApkName">
+        <label for="targetApk">Exact Target APK Filename</label>
+        <div class="input-shell">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <input id="targetApk" value="LatinImeGoogle.apk" oninput="clearErr('fApkName'); updateSummary()" />
+        </div>
+        <div class="error-pill" id="err-fApkName">Enter a valid APK filename (or enable Auto-detect).</div>
+      </div>
+
+      <div class="field" id="fPkg" style="display:none;">
+        <label for="pkgName">Package Name to Wipe</label>
+        <div class="input-shell">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>
+          <input id="pkgName" placeholder="com.google.android.inputmethod.latin" oninput="clearErr('fPkg'); updateSummary()" />
+        </div>
+        <div class="error-pill" id="err-fPkg">Invalid package name characters.</div>
+      </div>
+
+      <!-- Replace APK Dropzone -->
+      <div class="field" id="fFile">
+        <label>Replacement APK File</label>
+        <div id="dropzone" class="dropzone" onclick="document.getElementById('apkFile').click()">
+          <div class="dz-title" id="dzTitle">Tap to choose replacement .apk or drag &amp; drop</div>
+          <div class="dz-sub">Checks Manifest, DEX, Signature, ABI &amp; SHA-256 locally</div>
+        </div>
+        <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" style="display:none;" onchange="handleApkSelect(this.files[0], false)" />
+        <div id="apkPill" class="apk-pill"></div>
+        <div class="error-pill" id="err-fFile">Select a valid .apk containing AndroidManifest.xml.</div>
+      </div>
+
+      <!-- Optional Stock APK Dropzone for Rollback -->
+      <div class="field" id="fStockFile" style="display:none;">
+        <label>Stock / Original APK File (Optional Fallback)</label>
+        <div id="stockDropzone" class="dropzone" onclick="document.getElementById('stockApkFile').click()">
+          <div class="dz-title" id="stockDzTitle">Optional: Attach original stock .apk if /sdcard backup is missing</div>
+          <div class="dz-sub">Leave empty to restore from /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/</div>
+        </div>
+        <input id="stockApkFile" type="file" accept=".apk,application/vnd.android.package-archive" style="display:none;" onchange="handleApkSelect(this.files[0], true)" />
+        <div id="stockApkPill" class="apk-pill"></div>
+        <div class="error-pill" id="err-fStockFile">Invalid stock APK file.</div>
+      </div>
+
+      <!-- Compatibility Guard Selector -->
       <div class="field" id="fCompat">
         <label>Compatibility &amp; Abort Guard Mode</label>
         <div class="gselect" id="selCompat">
@@ -506,12 +560,24 @@
           Start over
         </button>
       </div>
+
+      <!-- Post-Build Companion Drawer -->
+      <div id="postBuild" class="post-build">
+        <div class="post-build-head">
+          <span id="postBuildTitle">Ready to flash in PBRP / TWRP</span>
+          <button type="button" id="companionRollbackBtn" class="mini-btn" onclick="buildCompanionRollback()">+ Download Matching Rollback ZIP</button>
+        </div>
+        <div class="adb-box">
+          <code id="adbCmdText">adb push Replace.zip /sdcard/Download/ &amp;&amp; adb reboot recovery</code>
+          <button type="button" class="mini-btn" onclick="copyAdbCmd()">Copy ADB</button>
+        </div>
+      </div>
     </main>
 
-    <!-- GlassAccordion -->
-    <section class="acc-wrap liquid-glass" aria-label="Built-in Safety Guards">
+    <!-- Safety & Architecture Accordion -->
+    <section class="acc-wrap glass" aria-label="Built-in Safety Guards">
       <div class="acc-head">
-        <strong>Pre-Flash Safety Guards</strong>
+        <strong>Safety Architecture &amp; Recovery Checks</strong>
         <div class="acc-nav">
           <button type="button" aria-label="Previous guard" onclick="stepAcc(-1)">&#8593;</button>
           <button type="button" aria-label="Next guard" onclick="stepAcc(1)">&#8595;</button>
@@ -523,118 +589,73 @@
   </div>
 
 <script>
-  // 0. Generate curved-bezel optical displacement map (Canvas -> SVG feImage)
-  (function initOpticalBezelMap() {
-    try {
-      const size = 256, rim = 28;
-      const c = document.createElement('canvas');
-      c.width = size; c.height = size;
-      const ctx = c.getContext('2d');
-      const img = ctx.createImageData(size, size);
-      const d = img.data;
-      for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-          const dxEdge = Math.min(x, size - 1 - x);
-          const dyEdge = Math.min(y, size - 1 - y);
-          const dist = Math.min(dxEdge, dyEdge);
-          let nx = 0, ny = 0;
-          if (dist < rim) {
-            const t = 1 - dist / rim;
-            const curve = Math.sin(t * Math.PI * 0.5);
-            nx = (x < size / 2 ? -1 : 1) * (dxEdge < rim ? (1 - dxEdge / rim) : 0) * curve;
-            ny = (y < size / 2 ? -1 : 1) * (dyEdge < rim ? (1 - dyEdge / rim) : 0) * curve;
-          }
-          const idx = (y * size + x) * 4;
-          d[idx]     = Math.round(128 + nx * 127);
-          d[idx + 1] = Math.round(128 + ny * 127);
-          d[idx + 2] = 128;
-          d[idx + 3] = 255;
-        }
-      }
-      ctx.putImageData(img, 0, 0);
-      const feImg = document.getElementById('refractMapImg');
-      if (feImg && /Chrome|Chromium|Edg/.test(navigator.userAgent)) {
-        feImg.setAttribute('href', c.toDataURL('image/png'));
-        document.querySelectorAll('.liquid-glass').forEach(el => el.classList.add('refract-ready'));
-      }
-    } catch (_) {}
-  })();
-
-  // 1. Live Marquee Colour Pills behind GlassCard
-  (function initMarquee() {
-    const colours = ['#0a84ff', '#ff6b3d', '#30d158', '#ff375f', '#ffd60a', '#bf5af2'];
-    const stage = document.getElementById('marqueeStage');
-    [{ shift: 0, dur: 40, rev: false }, { shift: 3, dur: 48, rev: true }].forEach(cfg => {
-      const row = document.createElement('div');
-      row.className = 'marquee-row' + (cfg.rev ? ' rev' : '');
-      row.style.setProperty('--dur', cfg.dur + 's');
-      for (let h = 0; h < 2; h++) {
-        const half = document.createElement('div');
-        half.className = 'marquee-half';
-        for (let i = 0; i < colours.length * 2; i++) {
-          const pill = document.createElement('span');
-          pill.className = 'marquee-pill';
-          pill.style.background = colours[(i + cfg.shift) % colours.length];
-          half.appendChild(pill);
-        }
-        row.appendChild(half);
-      }
-      stage.appendChild(row);
-    });
-  })();
-
-  // 2. Fading Fine Grid
-  (function initGrid() {
-    const COLS = 15, ROWS = 13;
-    const grid = document.getElementById('bgGrid');
-    const frag = document.createDocumentFragment();
-    for (let i = 0; i < COLS * ROWS; i++) {
-      const col = i % COLS, row = Math.floor(i / COLS);
-      const dist = Math.hypot((col - (COLS - 1) / 2) / (COLS / 2), (row - (ROWS - 1) / 2) / (ROWS / 2));
-      const cell = document.createElement('span');
-      cell.style.opacity = Math.min(1, Math.max(0, (1 - dist) / 0.45)).toFixed(3);
-      frag.appendChild(cell);
-    }
-    grid.appendChild(frag);
-  })();
-
-  // 3. Custom Liquid GlassSelect Data & Renderer
-  const TARGET_OPTIONS = [
-    { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin' },
-    { value: 'app/OppoBrowser', label: 'app/OppoBrowser', sub: 'ColorOS Browser', apk: 'OppoBrowser.apk', pkg: 'com.heytap.browser' },
-    { value: 'app/Calculator2', label: 'app/Calculator2', sub: 'Calculator', apk: 'Calculator2.apk', pkg: 'com.coloros.calculator' },
-    { value: 'priv-app/OppoMusic', label: 'priv-app/OppoMusic', sub: 'Music Player', apk: 'OppoMusic.apk', pkg: 'com.oppo.music' },
-    { value: 'custom', label: 'Custom Folder…', sub: 'Enter any app/ or priv-app/', apk: 'AUTO', pkg: '' }
+  const FALLBACK_PRESETS = [
+    { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard (Gboard)', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin', risk: 'safe', note: 'Ideal for replacing stock keyboard with HeliBoard or OpenBoard.' },
+    { value: 'app/OppoBrowser', label: 'app/OppoBrowser', sub: 'ColorOS Browser', apk: 'OppoBrowser.apk', pkg: 'com.heytap.browser', risk: 'safe', note: 'Safe to replace or debloat.' },
+    { value: 'app/Calculator2', label: 'app/Calculator2', sub: 'ColorOS Calculator', apk: 'Calculator2.apk', pkg: 'com.coloros.calculator', risk: 'safe', note: 'Standalone utility app.' },
+    { value: 'priv-app/OppoMusic', label: 'priv-app/OppoMusic', sub: 'ColorOS Music', apk: 'OppoMusic.apk', pkg: 'com.oppo.music', risk: 'caution', note: 'Lives in priv-app/. Keep a Rollback ZIP ready.' },
+    { value: 'custom', label: 'Custom Folder…', sub: 'Any app/ or priv-app/', apk: 'AUTO', pkg: '', risk: 'caution', note: 'Verify exact folder via adb shell ls /system/app.' }
   ];
   const COMPAT_OPTIONS = [
     { value: 'CPH2015_STRICT', label: 'CPH2015_STRICT', sub: 'Oppo A31 · OP4C7D · SDK 28 only' },
     { value: 'COLOROS_MULTI_OS', label: 'COLOROS_MULTI_OS', sub: 'ColorOS / Oppo / Realme · SDK 28+ RW' }
   ];
 
+  let TARGET_OPTIONS = [...FALLBACK_PRESETS];
   let selectedTarget = 'app/LatinImeGoogle';
   let selectedCompat = 'CPH2015_STRICT';
   let actionMode = 'REPLACE';
-  let validatedApkBytes = null;
-  let validatedApkName = '';
-  let marqueeOn = true;
+  let validatedApkBytes = null, validatedApkName = '', validatedApkSha = 'NONE';
+  let stockApkBytes = null, stockApkName = '', stockApkSha = 'NONE';
+  let lastBuiltZipName = '';
+  let auroraOn = true;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  async function loadPresets() {
+    try {
+      const r = await fetch('./presets.json');
+      if (r.ok) {
+        const list = await r.json();
+        if (Array.isArray(list) && list.length) TARGET_OPTIONS = list;
+      }
+    } catch (_) {}
+    renderSelects();
+    updateRiskBar();
+    updateSummary();
+  }
 
   function renderSelects() {
     const chkSvg = '<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>';
     document.getElementById('selTargetPop').innerHTML = TARGET_OPTIONS.map(o => `
-      <button type="button" class="gselect-opt ${o.value === selectedTarget ? 'selected' : ''}" onclick="pickTarget('${o.value}')">
-        <span>${o.label} <span class="sub-tag">· ${o.sub}</span></span>${chkSvg}
+      <button type="button" class="gselect-opt ${o.value === selectedTarget ? 'selected' : ''}" onclick="pickTarget('${esc(o.value)}')">
+        <span>${esc(o.label)} <span class="sub-tag">· ${esc(o.sub)}</span></span>${chkSvg}
       </button>
     `).join('');
     const tObj = TARGET_OPTIONS.find(o => o.value === selectedTarget);
     document.getElementById('selTargetLabel').textContent = tObj ? `${tObj.label} (${tObj.sub})` : selectedTarget;
 
     document.getElementById('selCompatPop').innerHTML = COMPAT_OPTIONS.map(o => `
-      <button type="button" class="gselect-opt ${o.value === selectedCompat ? 'selected' : ''}" onclick="pickCompat('${o.value}')">
-        <span>${o.label} <span class="sub-tag">· ${o.sub}</span></span>${chkSvg}
+      <button type="button" class="gselect-opt ${o.value === selectedCompat ? 'selected' : ''}" onclick="pickCompat('${esc(o.value)}')">
+        <span>${esc(o.label)} <span class="sub-tag">· ${esc(o.sub)}</span></span>${chkSvg}
       </button>
     `).join('');
     const cObj = COMPAT_OPTIONS.find(o => o.value === selectedCompat);
     document.getElementById('selCompatLabel').textContent = cObj ? `${cObj.label} — ${cObj.sub}` : selectedCompat;
+  }
+
+  function updateRiskBar() {
+    const bar = document.getElementById('riskBar');
+    const dir = getResolvedDir();
+    const tObj = TARGET_OPTIONS.find(o => o.value === selectedTarget);
+    const isPriv = dir.startsWith('priv-app/') || (tObj && tObj.risk === 'caution');
+    bar.className = 'risk-bar ' + (isPriv ? 'caution' : 'safe');
+    const note = (selectedTarget === 'custom' && dir.startsWith('priv-app/'))
+      ? 'Custom priv-app/ target detected. Verify privileged permissions and keep a Rollback ZIP ready.'
+      : (tObj && tObj.note ? tObj.note : 'Verify target path before flashing.');
+    bar.innerHTML = `<span class="risk-badge">${isPriv ? 'Caution' : 'Safe'}</span><span>${esc(note)}</span>`;
   }
 
   function closeAllPopups() {
@@ -668,6 +689,7 @@
     }
     closeAllPopups();
     renderSelects();
+    updateRiskBar();
     updateSummary();
   }
 
@@ -678,7 +700,6 @@
     updateSummary();
   }
 
-  // 4. GlassMenu Utilities
   function toggleMenu(e) {
     e.stopPropagation();
     const m = document.getElementById('glassMenu');
@@ -693,8 +714,21 @@
     const dir = getResolvedDir() || 'app/LatinImeGoogle';
     const apk = document.getElementById('targetApk').value.trim() || 'AUTO';
     const pkg = document.getElementById('chkWipeData').checked ? document.getElementById('pkgName').value.trim() : '';
-    const cmd = `./scripts/make_replacer_zip.sh ${dir} ${apk} ./replacement.apk ./Replace_${dir.replaceAll('/', '_')}.zip ${selectedCompat}${pkg ? ' ' + pkg : ''}`;
+    const dry = document.getElementById('chkDryRun').checked ? ' --dry-run' : '';
+    let cmd = '';
+    if (actionMode === 'REPLACE') {
+      cmd = `./scripts/make_replacer_zip.sh ${dir} ${apk} ./replacement.apk ./Replace_${dir.replaceAll('/', '_')}.zip ${selectedCompat}${pkg ? ' ' + pkg : ''}${dry}`;
+    } else if (actionMode === 'RESTORE') {
+      cmd = `./scripts/make_replacer_zip.sh --restore ${dir} ${apk} ./Restore_${dir.replaceAll('/', '_')}.zip ${selectedCompat}${pkg ? ' ' + pkg : ''}${dry}`;
+    } else {
+      cmd = `./scripts/make_replacer_zip.sh --debloat ${dir} ./Debloat_${dir.replaceAll('/', '_')}.zip ${selectedCompat}${pkg ? ' ' + pkg : ''}${dry}`;
+    }
     navigator.clipboard?.writeText(cmd).then(() => toast('CLI Copied', cmd)).catch(() => toast('CLI Command', cmd));
+  }
+
+  function copyAdbCmd() {
+    const txt = document.getElementById('adbCmdText').textContent;
+    navigator.clipboard?.writeText(txt).then(() => toast('ADB Command Copied', txt)).catch(() => toast('ADB Command', txt));
   }
 
   function downloadTemplate() {
@@ -705,39 +739,37 @@
     toast('Template Downloaded', 'update-binary.template');
   }
 
-  function toggleMarquee() {
-    marqueeOn = !marqueeOn;
-    document.getElementById('marqueeStage').classList.toggle('off', !marqueeOn);
-    document.getElementById('marqueeLabel').textContent = marqueeOn ? 'Pause live refraction' : 'Resume live refraction';
+  function toggleAurora() {
+    auroraOn = !auroraOn;
+    document.getElementById('auroraBg').classList.toggle('paused', !auroraOn);
+    document.getElementById('auroraLabel').textContent = auroraOn ? 'Pause backdrop motion' : 'Resume backdrop motion';
   }
 
-  // 5. GlassAccordion
   const GUARDS = [
-    { title: 'Recovery-Only Execution', text: 'Aborts immediately if flashed inside booted Android (zygote detected). Only executes inside Custom Recovery (PBRP / TWRP).' },
-    { title: 'Device, SDK & Read-Write Check', text: 'Verifies /system read-write access, free space, and CPH2015 / SDK 28 (or ColorOS SDK 28+) before touching a single file.' },
-    { title: 'Automatic Rollback Backup', text: 'Copies the original system app folder plus pl.fs and system_app_name to /sdcard/Download/sysapp_backup/ before replacing.' },
-    { title: 'Native ABI & SELinux Context', text: 'Extracts arm64-v8a or armeabi-v7a .so libraries, applies 0755/0644 permissions + u:object_r:system_file:s0, and clears package_cache.' }
+    { title: 'Protected STOCK_ORIGINAL Backup', text: 'Your very first untouched stock app is saved to /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/ and never overwritten, even if you flash multiple replacement APKs.' },
+    { title: 'SHA-256 & APK Signature Verification', text: 'Every replacement or stock APK is checked for AndroidManifest.xml, classes.dex, signing blocks, and a SHA-256 hash verified inside recovery before writing.' },
+    { title: 'Dry-Run Pre-Flight Testing', text: 'Enable Dry-Run to test device/SDK guards, /system RW access, and free space in recovery without touching a single system file.' },
+    { title: 'Dual-Source Rollback & Recovery Log', text: 'Restores from a bundled stock APK (even after wiping /data) or STOCK_ORIGINAL backup, and saves /sdcard/Download/sysapp_backup/last_flash.log.' }
   ];
   let accIdx = 0;
   function renderAcc() {
     document.getElementById('accList').innerHTML = GUARDS.map((g, i) => `
       <div class="acc-item ${i === accIdx ? 'open' : ''}">
         <button type="button" class="acc-trigger" onclick="openAcc(${i === accIdx ? -1 : i})">
-          <span>${g.title}</span><span>${i === accIdx ? '−' : '+'}</span>
+          <span>${esc(g.title)}</span><span>${i === accIdx ? '−' : '+'}</span>
         </button>
-        <div class="acc-body">${g.text}</div>
+        <div class="acc-body">${esc(g.text)}</div>
       </div>
     `).join('');
   }
   function openAcc(i) { accIdx = i; renderAcc(); }
   function stepAcc(d) { accIdx = accIdx < 0 ? 0 : (accIdx + d + GUARDS.length) % GUARDS.length; renderAcc(); }
 
-  // 6. GlassToaster & Blue Sweep
   function toast(title, desc) {
     const box = document.getElementById('toaster');
     const el = document.createElement('div');
-    el.className = 'toast liquid-glass';
-    el.innerHTML = `<div><div class="toast-title">${title}</div><div class="toast-desc">${desc}</div></div><button class="toast-x" aria-label="Close">&times;</button>`;
+    el.className = 'toast glass';
+    el.innerHTML = `<div><div class="toast-title">${esc(title)}</div><div class="toast-desc">${esc(desc)}</div></div><button class="toast-x" aria-label="Close">&times;</button>`;
     const remove = () => { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; setTimeout(() => el.remove(), 200); };
     el.querySelector('.toast-x').onclick = remove;
     box.prepend(el);
@@ -757,14 +789,31 @@
     setTimeout(() => ring.remove(), 950);
   }
 
-  // 7. Form Logic
   function setMode(mode) {
     actionMode = mode;
     document.getElementById('modeTabs').setAttribute('data-active', mode);
     document.getElementById('modeReplace').classList.toggle('active', mode === 'REPLACE');
     document.getElementById('modeRestore').classList.toggle('active', mode === 'RESTORE');
-    document.getElementById('replaceFields').style.display = mode === 'REPLACE' ? 'block' : 'none';
-    document.getElementById('cardTitle').textContent = mode === 'REPLACE' ? 'Replace System App' : 'Build Rollback ZIP';
+    document.getElementById('modeDebloat').classList.toggle('active', mode === 'DEBLOAT');
+
+    document.getElementById('restoreImportBox').style.display = mode === 'RESTORE' ? 'block' : 'none';
+    document.getElementById('fFile').style.display = mode === 'REPLACE' ? 'block' : 'none';
+    document.getElementById('fStockFile').style.display = mode === 'RESTORE' ? 'block' : 'none';
+    document.getElementById('wrapAutoApk').style.display = mode === 'DEBLOAT' ? 'none' : 'inline-flex';
+    document.getElementById('fApkName').style.display = mode === 'DEBLOAT' ? 'none' : 'block';
+    document.getElementById('postBuild').classList.remove('show');
+
+    if (mode === 'REPLACE') {
+      document.getElementById('cardTitle').textContent = 'Replace System App';
+      document.getElementById('cardSub').innerHTML = 'Packaged locally in your browser via repo-hosted <code>fflate</code> with SHA-256 verification.';
+    } else if (mode === 'RESTORE') {
+      document.getElementById('cardTitle').textContent = 'Build Rollback ZIP';
+      document.getElementById('cardSub').innerHTML = 'Restores from <code>STOCK_ORIGINAL</code> backup on /sdcard or a bundled stock APK.';
+    } else {
+      document.getElementById('cardTitle').textContent = 'Safe Debloat System App';
+      document.getElementById('cardSub').innerHTML = 'Backs up the stock app to <code>STOCK_ORIGINAL</code> before removing it from /system.';
+    }
+
     resetButtonVisual();
     updateSummary();
   }
@@ -804,32 +853,142 @@
   }
   function clearErr(fieldId) { document.getElementById('err-' + fieldId)?.classList.remove('show'); }
 
-  const dz = document.getElementById('dropzone');
-  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
-  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
-  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) handleApkSelect(e.dataTransfer.files[0]); });
+  function bindDrop(el, cb) {
+    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag'); });
+    el.addEventListener('dragleave', () => el.classList.remove('drag'));
+    el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drag'); if (e.dataTransfer.files[0]) cb(e.dataTransfer.files[0]); });
+  }
+  bindDrop(document.getElementById('dropzone'), f => handleApkSelect(f, false));
+  bindDrop(document.getElementById('stockDropzone'), f => handleApkSelect(f, true));
+  bindDrop(document.getElementById('replaceZipDrop'), f => handleReplaceZipImport(f));
 
-  async function handleApkSelect(file) {
-    const pill = document.getElementById('apkPill');
-    validatedApkBytes = null;
-    clearErr('fFile');
+  async function computeSha256(bytes) {
+    if (!window.crypto || !window.crypto.subtle) return 'NONE';
+    const hashBuf = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function hasApkSigBlockV2(bytes) {
+    // Search tail 64KB for 16-byte magic "APK Sig Block 42"
+    const magic = [65,80,75,32,83,105,103,32,66,108,111,99,107,32,52,50];
+    const start = Math.max(0, bytes.length - 65536);
+    for (let i = start; i <= bytes.length - magic.length; i++) {
+      let ok = true;
+      for (let j = 0; j < magic.length; j++) {
+        if (bytes[i + j] !== magic[j]) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  async function handleReplaceZipImport(file) {
+    const pill = document.getElementById('rzPill');
     if (!file) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const entries = fflate.unzipSync(bytes, { filter: f => f.name === 'AndroidManifest.xml' || f.name.startsWith('lib/') });
-      if (!entries['AndroidManifest.xml']) throw new Error('Missing AndroidManifest.xml');
-      const names = Object.keys(entries);
-      const abi = names.some(n => n.startsWith('lib/arm64-v8a/')) ? 'arm64-v8a' : (names.some(n => n.startsWith('lib/armeabi-v7a/')) ? 'armeabi-v7a' : 'Universal');
-      const mb = (bytes.length / (1024 * 1024)).toFixed(2);
-      validatedApkBytes = bytes;
-      validatedApkName = file.name;
-      document.getElementById('dzTitle').textContent = file.name;
+      const entries = fflate.unzipSync(bytes, { filter: f => f.name === 'meta.json' || f.name === 'META-INF/com/google/android/update-binary' });
+      const dec = new TextDecoder();
+      let meta = null;
+
+      if (entries['meta.json']) {
+        meta = JSON.parse(dec.decode(entries['meta.json']));
+      } else if (entries['META-INF/com/google/android/update-binary']) {
+        const script = dec.decode(entries['META-INF/com/google/android/update-binary']);
+        const mDir = script.match(/^TARGET_DIR="([^"]+)"/m);
+        const mApk = script.match(/^TARGET_APK="([^"]*)"/m);
+        const mPkg = script.match(/^PKG_NAME="([^"]*)"/m);
+        const mCmp = script.match(/^COMPAT_MODE="([^"]+)"/m);
+        if (mDir) {
+          meta = { target_dir: mDir[1], target_apk: mApk ? mApk[1] : 'AUTO', pkg_name: mPkg ? mPkg[1] : '', compat_mode: mCmp ? mCmp[1] : 'CPH2015_STRICT' };
+        }
+      }
+      if (!meta || !meta.target_dir) throw new Error('Not a recognized ColorOS Replacer ZIP');
+
+      const preset = TARGET_OPTIONS.find(o => o.value === meta.target_dir);
+      if (preset) {
+        selectedTarget = preset.value;
+        document.getElementById('fCustom').style.display = 'none';
+      } else {
+        selectedTarget = 'custom';
+        document.getElementById('fCustom').style.display = 'block';
+        document.getElementById('customDir').value = meta.target_dir;
+      }
+
+      const apkName = meta.target_apk || 'AUTO';
+      document.getElementById('chkAutoApk').checked = (apkName === 'AUTO');
+      document.getElementById('targetApk').disabled = (apkName === 'AUTO');
+      document.getElementById('targetApk').value = apkName;
+
+      if (meta.pkg_name) {
+        document.getElementById('chkWipeData').checked = true;
+        document.getElementById('fPkg').style.display = 'block';
+        document.getElementById('pkgName').value = meta.pkg_name;
+      }
+      if (COMPAT_OPTIONS.some(c => c.value === meta.compat_mode)) selectedCompat = meta.compat_mode;
+
+      renderSelects();
+      updateRiskBar();
+      updateSummary();
+      document.getElementById('rzTitle').textContent = 'Imported: ' + file.name;
       pill.style.display = 'flex';
-      pill.innerHTML = `<span>Valid APK · <strong>${mb} MB</strong></span><span>ABI: <strong>${abi}</strong></span>`;
-      toast('APK Verified', `${file.name} (${mb} MB · ${abi})`);
+      pill.innerHTML = `<div class="meta-row"><span>Loaded target: <strong>${esc(meta.target_dir)}</strong></span><span>Guard: <strong>${esc(selectedCompat)}</strong></span></div>`;
+      toast('ZIP Imported', `Configured rollback for ${meta.target_dir}`);
     } catch (e) {
       pill.style.display = 'none';
-      showErr('fFile', 'Invalid APK: ' + e.message);
+      toast('Import Failed', e.message);
+    }
+  }
+
+  async function handleApkSelect(file, isStock) {
+    const pill = document.getElementById(isStock ? 'stockApkPill' : 'apkPill');
+    const errId = isStock ? 'fStockFile' : 'fFile';
+    if (isStock) { stockApkBytes = null; stockApkName = ''; stockApkSha = 'NONE'; }
+    else { validatedApkBytes = null; validatedApkName = ''; validatedApkSha = 'NONE'; }
+    clearErr(errId);
+    if (!file) return;
+
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const entries = fflate.unzipSync(bytes, {
+        filter: f => f.name === 'AndroidManifest.xml' || f.name.startsWith('lib/') || f.name.startsWith('META-INF/') || f.name === 'classes.dex'
+      });
+      if (!entries['AndroidManifest.xml']) throw new Error('Missing AndroidManifest.xml');
+
+      const names = Object.keys(entries);
+      const abi = names.some(n => n.startsWith('lib/arm64-v8a/')) ? 'arm64-v8a'
+        : (names.some(n => n.startsWith('lib/armeabi-v7a/')) ? 'armeabi-v7a' : 'Universal');
+      const hasV1 = names.some(n => /^META-INF\/.*\.(RSA|DSA|EC)$/i.test(n));
+      const hasV2 = hasApkSigBlockV2(bytes);
+      const sigText = hasV1 && hasV2 ? 'v1+v2/v3 Signed' : (hasV1 ? 'v1 Signed' : (hasV2 ? 'v2/v3 Signed' : 'UNSIGNED!'));
+      const mb = (bytes.length / (1024 * 1024)).toFixed(2);
+      const sha = await computeSha256(bytes);
+
+      if (isStock) {
+        stockApkBytes = bytes; stockApkName = file.name; stockApkSha = sha;
+        document.getElementById('stockDzTitle').textContent = 'Stock APK: ' + file.name;
+      } else {
+        validatedApkBytes = bytes; validatedApkName = file.name; validatedApkSha = sha;
+        document.getElementById('dzTitle').textContent = file.name;
+      }
+
+      pill.style.display = 'flex';
+      pill.innerHTML = `
+        <div class="meta-row">
+          <span>Valid APK · <strong>${mb} MB</strong></span>
+          <span>ABI: <strong>${abi}</strong></span>
+          <span class="${sigText === 'UNSIGNED!' ? 'warn-inline' : ''}">${sigText}</span>
+        </div>
+        <div class="hash-line">SHA-256: ${sha === 'NONE' ? 'Unavailable (non-HTTPS context)' : sha}</div>
+      `;
+      if (sigText === 'UNSIGNED!') {
+        toast('Unsigned APK Warning', 'Android will reject unsigned system APKs. Sign it before flashing.');
+      } else {
+        toast(isStock ? 'Stock APK Verified' : 'APK Verified', `${file.name} (${mb} MB · ${abi} · ${sigText})`);
+      }
+    } catch (e) {
+      pill.style.display = 'none';
+      showErr(errId, 'Invalid APK: ' + e.message);
       toast('Invalid APK', e.message);
     }
     updateSummary();
@@ -838,55 +997,119 @@
   function updateSummary() {
     const dir = getResolvedDir() || '<not set>';
     const apk = document.getElementById('targetApk').value.trim() || 'AUTO';
+    const dry = document.getElementById('chkDryRun').checked;
     const sum = document.getElementById('summary');
+    const modeLabel = dry ? `${actionMode} [DRY-RUN TEST]` : actionMode;
+
     if (actionMode === 'REPLACE') {
-      sum.innerHTML = `MODE  : REPLACE<br>TARGET: /system/${dir}/${apk}<br>SOURCE: ${validatedApkName || 'No APK chosen'}<br>GUARD : ${selectedCompat}`;
+      sum.innerHTML = `MODE  : ${esc(modeLabel)}<br>TARGET: /system/${esc(dir)}/${esc(apk)}<br>SOURCE: ${esc(validatedApkName || 'No replacement APK chosen')}<br>GUARD : ${esc(selectedCompat)}`;
+    } else if (actionMode === 'RESTORE') {
+      const src = stockApkName
+        ? `Bundled Stock APK (${stockApkName})`
+        : `/sdcard/Download/sysapp_backup/STOCK_ORIGINAL/${dir.split('/').pop()}`;
+      sum.innerHTML = `MODE  : ${esc(modeLabel)}<br>TARGET: /system/${esc(dir)}/${esc(apk)}<br>SOURCE: ${esc(src)}<br>GUARD : ${esc(selectedCompat)}`;
     } else {
-      sum.innerHTML = `MODE  : RESTORE LATEST BACKUP<br>TARGET: /system/${dir}<br>SOURCE: /sdcard/Download/sysapp_backup/*/${dir.split('/').pop()}<br>GUARD : ${selectedCompat}`;
+      sum.innerHTML = `MODE  : ${esc(modeLabel)} (Backup to STOCK_ORIGINAL + Remove)<br>TARGET: /system/${esc(dir)}<br>GUARD : ${esc(selectedCompat)}`;
     }
   }
 
   function resetButtonVisual() {
     const btn = document.getElementById('actionBtn');
-    btn.classList.remove('pending', 'success');
-    document.getElementById('actionLabel').textContent = actionMode === 'REPLACE' ? 'Build Replacement ZIP' : 'Build Rollback ZIP';
+    btn.classList.remove('pending', 'success', 'debloat-btn');
+    if (actionMode === 'DEBLOAT') btn.classList.add('debloat-btn');
+    const labels = { REPLACE: 'Build Replacement ZIP', RESTORE: 'Build Rollback ZIP', DEBLOAT: 'Build Safe Debloat ZIP' };
+    document.getElementById('actionLabel').textContent = labels[actionMode];
   }
 
   function resetForm() {
-    validatedApkBytes = null; validatedApkName = '';
+    validatedApkBytes = null; validatedApkName = ''; validatedApkSha = 'NONE';
+    stockApkBytes = null; stockApkName = ''; stockApkSha = 'NONE';
     selectedTarget = 'app/LatinImeGoogle'; selectedCompat = 'CPH2015_STRICT';
     document.getElementById('apkFile').value = '';
-    document.getElementById('dzTitle').textContent = 'Tap to choose .apk or drag & drop here';
-    document.getElementById('apkPill').style.display = 'none';
+    document.getElementById('stockApkFile').value = '';
+    document.getElementById('replaceZipFile').value = '';
+    document.getElementById('dzTitle').textContent = 'Tap to choose replacement .apk or drag & drop';
+    document.getElementById('stockDzTitle').textContent = 'Optional: Attach original stock .apk if /sdcard backup is missing';
+    document.getElementById('rzTitle').textContent = 'Drop your Replace_*.zip or Debloat_*.zip here to auto-fill';
+    ['apkPill', 'stockApkPill', 'rzPill'].forEach(id => document.getElementById(id).style.display = 'none');
     document.getElementById('chkAutoApk').checked = false;
+    document.getElementById('chkDryRun').checked = false;
     document.getElementById('targetApk').disabled = false;
     document.getElementById('targetApk').value = 'LatinImeGoogle.apk';
     document.getElementById('chkWipeData').checked = false;
     document.getElementById('fPkg').style.display = 'none';
     document.getElementById('pkgName').value = '';
     document.getElementById('fCustom').style.display = 'none';
-    ['fCustom', 'fApkName', 'fPkg', 'fFile'].forEach(clearErr);
+    document.getElementById('postBuild').classList.remove('show');
+    ['fCustom', 'fApkName', 'fPkg', 'fFile', 'fStockFile'].forEach(clearErr);
     renderSelects();
+    updateRiskBar();
     resetButtonVisual();
     updateSummary();
     toast('Reset', 'Form cleared and ready.');
   }
 
+  async function packageZipInternal(opts) {
+    const res = await fetch('./update-binary.template');
+    if (!res.ok) throw new Error('Could not load local update-binary.template');
+    let tpl = await res.text();
+    tpl = tpl.replaceAll('__TARGET_DIR__', opts.dir)
+             .replaceAll('__TARGET_APK__', opts.targetApk)
+             .replaceAll('__PKG_NAME__', opts.pkgName)
+             .replaceAll('__COMPAT_MODE__', opts.compatMode)
+             .replaceAll('__ACTION_MODE__', opts.mode)
+             .replaceAll('__DRY_RUN__', opts.dryRun ? '1' : '0')
+             .replaceAll('__EXPECTED_SHA256__', opts.sha256 || 'NONE');
+
+    const metaJson = JSON.stringify({
+      target_dir: opts.dir,
+      target_apk: opts.targetApk,
+      pkg_name: opts.pkgName,
+      compat_mode: opts.compatMode,
+      action_mode: opts.mode,
+      dry_run: opts.dryRun ? '1' : '0',
+      sha256: opts.sha256 || 'NONE'
+    });
+
+    const enc = new TextEncoder();
+    const files = {
+      'META-INF/com/google/android/update-binary': [enc.encode(tpl), { level: 9 }],
+      'META-INF/com/google/android/updater-script': [enc.encode('#MAGISK\n'), { level: 9 }],
+      'meta.json': [enc.encode(metaJson + '\n'), { level: 9 }]
+    };
+    if (opts.mode === 'REPLACE' && opts.payloadBytes) {
+      files['payload/replacement.apk'] = [opts.payloadBytes, { level: 0 }];
+    } else if (opts.mode === 'RESTORE' && opts.payloadBytes) {
+      files['payload/stock.apk'] = [opts.payloadBytes, { level: 0 }];
+    }
+
+    const zipped = fflate.zipSync(files);
+    const blob = new Blob([zipped], { type: 'application/zip' });
+    let prefix = opts.mode === 'REPLACE' ? 'Replace' : (opts.mode === 'RESTORE' ? 'Restore' : 'Debloat');
+    if (opts.dryRun) prefix = 'DryRun_' + prefix;
+    const outName = `${prefix}_${opts.dir.replaceAll('/', '_')}_${opts.compatMode}.zip`;
+
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = outName;
+    a.click();
+    return outName;
+  }
+
   async function buildZip() {
     const dir = getResolvedDir();
-    const targetApk = document.getElementById('targetApk').value.trim() || 'AUTO';
+    const targetApk = actionMode === 'DEBLOAT' ? 'AUTO' : (document.getElementById('targetApk').value.trim() || 'AUTO');
     const pkgName = document.getElementById('chkWipeData').checked ? document.getElementById('pkgName').value.trim() : '';
+    const dryRun = document.getElementById('chkDryRun').checked;
     let ok = true;
 
     if ((!dir.startsWith('app/') && !dir.startsWith('priv-app/')) || !isSafeToken(dir)) {
       showErr('fCustom', 'Target folder must start with app/ or priv-app/.');
       ok = false;
     }
-    if (actionMode === 'REPLACE') {
-      if (!isSafeToken(targetApk)) { showErr('fApkName'); ok = false; }
-      if (pkgName && !isSafeToken(pkgName)) { showErr('fPkg'); ok = false; }
-      if (!validatedApkBytes) { showErr('fFile'); ok = false; }
-    }
+    if (actionMode !== 'DEBLOAT' && !isSafeToken(targetApk)) { showErr('fApkName'); ok = false; }
+    if (pkgName && !isSafeToken(pkgName)) { showErr('fPkg'); ok = false; }
+    if (actionMode === 'REPLACE' && !validatedApkBytes) { showErr('fFile'); ok = false; }
     if (!ok) { toast('Check inputs', 'Fix the highlighted fields first.'); return; }
 
     const btn = document.getElementById('actionBtn');
@@ -896,42 +1119,42 @@
     lbl.textContent = 'Packaging ZIP…';
 
     try {
-      const res = await fetch('./update-binary.template');
-      if (!res.ok) throw new Error('Could not load local update-binary.template');
-      let tpl = await res.text();
-      tpl = tpl.replaceAll('__TARGET_DIR__', dir)
-               .replaceAll('__TARGET_APK__', targetApk)
-               .replaceAll('__PKG_NAME__', pkgName)
-               .replaceAll('__COMPAT_MODE__', selectedCompat)
-               .replaceAll('__ACTION_MODE__', actionMode);
+      const outName = await packageZipInternal({
+        dir, targetApk, pkgName, compatMode: selectedCompat, mode: actionMode, dryRun,
+        payloadBytes: actionMode === 'REPLACE' ? validatedApkBytes : (actionMode === 'RESTORE' ? stockApkBytes : null),
+        sha256: actionMode === 'REPLACE' ? validatedApkSha : (actionMode === 'RESTORE' ? stockApkSha : 'NONE')
+      });
 
-      const enc = new TextEncoder();
-      const files = {
-        'META-INF/com/google/android/update-binary': [enc.encode(tpl), { level: 9 }],
-        'META-INF/com/google/android/updater-script': [enc.encode('#MAGISK\n'), { level: 9 }]
-      };
-      if (actionMode === 'REPLACE') {
-        files['payload/replacement.apk'] = [validatedApkBytes, { level: 0 }];
-      }
-
-      const zipped = fflate.zipSync(files);
-      const blob = new Blob([zipped], { type: 'application/zip' });
-      const prefix = actionMode === 'REPLACE' ? 'Replace' : 'Restore';
-      const outName = `${prefix}_${dir.replaceAll('/', '_')}_${selectedCompat}.zip`;
-
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = outName;
-      a.click();
-
-      btn.classList.remove('pending');
+      lastBuiltZipName = outName;
+      btn.classList.remove('pending', 'debloat-btn');
       btn.classList.add('success');
       lbl.textContent = 'ZIP Downloaded';
       triggerSweep(btn);
+
+      // Show Post-Build Companion Drawer
+      document.getElementById('postBuildTitle').textContent = `Built: ${outName}`;
+      document.getElementById('adbCmdText').textContent = `adb push "${outName}" /sdcard/Download/ && adb reboot recovery`;
+      document.getElementById('companionRollbackBtn').style.display = (actionMode === 'REPLACE' || actionMode === 'DEBLOAT') ? 'inline-block' : 'none';
+      document.getElementById('postBuild').classList.add('show');
+
       toast('Build Complete', `Downloaded ${outName}`);
     } catch (err) {
       resetButtonVisual();
       toast('Build Failed', err.message);
+    }
+  }
+
+  async function buildCompanionRollback() {
+    const dir = getResolvedDir();
+    const targetApk = document.getElementById('targetApk').value.trim() || 'AUTO';
+    const pkgName = document.getElementById('chkWipeData').checked ? document.getElementById('pkgName').value.trim() : '';
+    try {
+      const outName = await packageZipInternal({
+        dir, targetApk, pkgName, compatMode: selectedCompat, mode: 'RESTORE', dryRun: false, payloadBytes: null, sha256: 'NONE'
+      });
+      toast('Companion Rollback Built', `Downloaded ${outName}`);
+    } catch (err) {
+      toast('Rollback Build Failed', err.message);
     }
   }
 
@@ -944,9 +1167,8 @@
     });
   }
 
-  renderSelects();
   renderAcc();
-  updateSummary();
+  loadPresets();
 </script>
 </body>
 </html>
