@@ -9,50 +9,58 @@
     :root {
       --bg: #07090f;
       --text: #f3f6fc;
-      --muted: rgba(226, 232, 240, 0.64);
-      --glass: rgba(255, 255, 255, 0.065);
-      --glass-strong: rgba(255, 255, 255, 0.11);
-      --glass-border: rgba(255, 255, 255, 0.16);
-      --glass-highlight: rgba(255, 255, 255, 0.34);
+      --muted: rgba(226, 232, 240, 0.68);
       --blue: #0a6cff;
       --blue-deep: #0b3fb8;
       --blue-light: #5aa9ff;
       --blue-pale: #d6e9ff;
-      --ok: #34d399;
-      --err: #fb7185;
+      --ok: #30d158;
+      --err: #ff453a;
       --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-
-    /* Ambient refractive depth behind glass (drifting mesh so refraction is visible) */
-    .ambient { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-    .orb { position: absolute; border-radius: 50%; filter: blur(72px); animation: floatOrb 16s ease-in-out infinite alternate; }
-    .orb.a { width: 460px; height: 460px; background: radial-gradient(circle, #38bdf8, #0a6cff 60%, transparent); top: -110px; left: -60px; opacity: 0.55; }
-    .orb.b { width: 440px; height: 440px; background: radial-gradient(circle, #818cf8, #4f46e5 60%, transparent); bottom: -110px; right: -60px; opacity: 0.48; animation-delay: -6s; }
-    .orb.c { width: 320px; height: 320px; background: radial-gradient(circle, #60a5fa, #0284c7 60%, transparent); top: 38%; left: 52%; opacity: 0.34; animation-delay: -11s; }
-    @keyframes floatOrb {
-      0% { transform: translate3d(0, 0, 0) scale(1); }
-      100% { transform: translate3d(36px, -28px, 0) scale(1.12); }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
     }
 
-    /* Crisp fading fine grid so glass refraction visibly bends lines */
+    /* Live Marquee behind GlassCard (from GlassCard demo) */
+    .marquee-stage {
+      position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px;
+      pointer-events: none; z-index: 0; opacity: 0.42; transition: opacity 400ms var(--ease);
+      mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%);
+    }
+    .marquee-stage.off { opacity: 0; }
+    .marquee-row { display: flex; width: max-content; animation: glassMarquee var(--dur, 42s) linear infinite; }
+    .marquee-row.rev { animation-direction: reverse; }
+    .marquee-half { display: flex; gap: 14px; padding-right: 14px; }
+    .marquee-pill { width: 112px; height: 52px; border-radius: 999px; flex-shrink: 0; filter: blur(18px); }
+    @keyframes glassMarquee {
+      from { transform: translate3d(0, 0, 0); }
+      to { transform: translate3d(-50%, 0, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) { .marquee-row { animation: none; } }
+
+    /* Fading fine grid */
     .bg-grid {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
       display: grid; grid-template-columns: repeat(15, 44px);
       pointer-events: none; z-index: 0;
     }
     .bg-grid span { position: relative; width: 44px; height: 44px; }
-    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.20); }
-    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.20); }
+    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.18); }
+    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.18); }
 
     /* Blue sweep wave on GlassActionButton success */
-    #sweepLayer { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
+    #sweepLayer { position: fixed; inset: 0; pointer-events: none; z-index: 120; overflow: hidden; }
     .sweep-ring {
       position: absolute; border-radius: 50%; transform: translate(-50%, -50%) scale(0);
       background: radial-gradient(circle, transparent 42%, var(--blue-pale) 54%, var(--blue-light) 64%, var(--blue) 74%, var(--blue-deep) 84%, transparent 95%);
-      opacity: 0.9; animation: sweepExpand 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+      opacity: 0.9; animation: sweepExpand 900ms var(--ease) forwards;
     }
     @keyframes sweepExpand {
       0% { transform: translate(-50%, -50%) scale(0); opacity: 0.92; }
@@ -60,9 +68,9 @@
       100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
     }
 
-    .app { position: relative; z-index: 2; max-width: 660px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+    .app { position: relative; z-index: 2; max-width: 660px; margin: 0 auto; padding: 1.25rem 1rem 4.5rem; }
 
-    /* True Liquid Glass Material: lower blur + high saturation + optical rim + SVG refraction */
+    /* True Liquid Glass Material */
     .glass {
       background: linear-gradient(145deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 55%, rgba(255,255,255,0.09) 100%);
       backdrop-filter: blur(11px) saturate(220%) brightness(1.12);
@@ -75,107 +83,147 @@
         0 20px 44px -14px rgba(0, 0, 0, 0.65);
     }
     @supports (backdrop-filter: url(#liquid-refract) blur(10px)) {
-      .glass {
-        backdrop-filter: url(#liquid-refract) blur(9px) saturate(220%) brightness(1.12);
-      }
+      .glass { backdrop-filter: url(#liquid-refract) blur(9px) saturate(220%) brightness(1.12); }
     }
 
-    /* Springy reactive physics */
-    .glass-action, .btn-group button, .icon-btn, .menu-item, .acc-nav button, .acc-trigger, .check-box, .dropzone {
-      transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-    .icon-btn:hover { transform: scale(1.08); background: rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); }
-    .icon-btn:active { transform: scale(0.91); }
-    .btn-group button:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.09); }
-    .glass-action:hover { transform: translateY(-2px) scale(1.01); }
-    .glass-action:active { transform: translateY(0) scale(0.97); }
-
-    /* Top Toolbar (GlassButtonGroup + GlassMenu) */
+    /* Top Toolbar */
     .toolbar {
-      position: relative; z-index: 50;
+      position: relative; z-index: 60;
       display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
-      height: 52px; padding: 0 0.5rem; margin-bottom: 1.25rem; border-radius: 999px;
+      height: 54px; padding: 0 0.5rem; margin-bottom: 1.25rem; border-radius: 999px;
     }
     .brand { display: flex; align-items: center; gap: 0.5rem; padding-left: 0.65rem; font-size: 0.9rem; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
     .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
 
-    .btn-group {
-      display: inline-flex; align-items: center; padding: 3px; border-radius: 999px;
-      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    /* Sliding-Lens GlassTabs */
+    .glass-tabs {
+      position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px;
+      border-radius: 999px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.16);
     }
-    .btn-group button {
-      border: none; background: transparent; color: var(--muted); font-size: 0.82rem; font-weight: 600;
-      padding: 0.42rem 0.9rem; border-radius: 999px; cursor: pointer; transition: all 220ms var(--ease);
+    .tab-lens {
+      position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: calc(100% - 6px);
+      border-radius: 999px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.12));
+      border: 1px solid rgba(255,255,255,0.38);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 6px 14px rgba(0,0,0,0.35);
+      transition: transform 340ms var(--spring);
     }
-    .btn-group button.active {
-      background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.10));
-      color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 12px rgba(0,0,0,0.35);
+    .glass-tabs[data-active="RESTORE"] .tab-lens { transform: translateX(100%); }
+    .glass-tabs button {
+      position: relative; z-index: 1; border: none; background: transparent; color: var(--muted);
+      font-size: 0.82rem; font-weight: 650; padding: 0.44rem 1.05rem; border-radius: 999px;
+      cursor: pointer; transition: color 200ms var(--ease);
     }
-    .btn-group .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.14); margin: 0 2px; }
+    .glass-tabs button.active { color: #fff; }
 
-    /* GlassMenu */
+    /* GlassMenu (quick tempo, floats cleanly above everything) */
     .menu-wrap { position: relative; }
     .icon-btn {
-      width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14);
-      background: rgba(255,255,255,0.06); color: var(--text); display: grid; place-items: center;
-      cursor: pointer; transition: transform 180ms var(--ease), background 180ms var(--ease);
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.09); color: var(--text); display: grid; place-items: center;
+      cursor: pointer; transition: transform 220ms var(--spring), background 180ms var(--ease);
     }
-    .icon-btn:hover { background: rgba(255,255,255,0.13); transform: scale(1.04); }
-    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn:hover { background: rgba(255,255,255,0.18); transform: scale(1.07); }
+    .icon-btn:active { transform: scale(0.92); }
     .menu-pop {
-      position: absolute; right: 0; top: 48px; width: 240px; border-radius: 18px; padding: 6px;
-      background: rgba(14, 20, 34, 0.88);
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.85);
-      opacity: 0; transform: translateY(-10px) scale(0.94); transform-origin: top right;
-      pointer-events: none; transition: opacity 200ms var(--ease), transform 240ms var(--ease); z-index: 60;
+      position: absolute; right: 0; top: 48px; width: 248px; border-radius: 20px; padding: 6px;
+      background: rgba(12, 17, 29, 0.86);
+      backdrop-filter: blur(26px) saturate(210%);
+      -webkit-backdrop-filter: blur(26px) saturate(210%);
+      border: 1px solid rgba(255,255,255,0.26);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 26px 52px -12px rgba(0,0,0,0.88);
+      opacity: 0; transform: translateY(-10px) scale(0.92); transform-origin: top right;
+      pointer-events: none; transition: opacity 180ms var(--ease), transform 240ms var(--spring); z-index: 90;
     }
     .menu-pop.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .menu-item {
-      width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.58rem 0.75rem;
-      border: none; border-radius: 12px; background: transparent; color: var(--text);
-      font-size: 0.84rem; text-align: left; cursor: pointer; transition: background 150ms;
+      width: 100%; display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0.78rem;
+      border: none; border-radius: 13px; background: transparent; color: var(--text);
+      font-size: 0.84rem; font-weight: 500; text-align: left; cursor: pointer;
+      transition: background 150ms var(--ease), transform 160ms var(--spring);
     }
-    .menu-item:hover { background: rgba(255,255,255,0.11); }
-    .menu-sep { height: 1px; background: rgba(255,255,255,0.12); margin: 4px 6px; }
+    .menu-item:hover { background: rgba(255,255,255,0.12); }
+    .menu-item:active { transform: scale(0.96); }
+    .menu-item.destructive { color: #ff6961; }
+    .menu-item.destructive:hover { background: rgba(255, 69, 58, 0.16); }
+    .menu-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.88; }
+    .menu-sep { height: 1px; background: rgba(255,255,255,0.14); margin: 5px 8px; }
 
-
-    .card, .acc-wrap { position: relative; z-index: 1; overflow: hidden; }
-    .card::before {
-      content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    /* Main GlassCard (overflow: visible so GlassSelect dropdowns never clip) */
+    .card { position: relative; z-index: 20; border-radius: 28px; padding: 1.45rem; margin-bottom: 1.15rem; overflow: visible; }
+    .card-glare { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
+    .card-glare::before {
+      content: ""; position: absolute; inset: 0;
       background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.22), rgba(90,169,255,0.08) 35%, transparent 68%);
       opacity: 0; transition: opacity 250ms var(--ease);
     }
-    .card:hover::before { opacity: 1; }
-    .btn-group button:active, .menu-item:active, .acc-nav button:active, .acc-trigger:active { transform: scale(0.96); }
-    .menu-item { transition: background 150ms var(--ease), transform 140ms var(--ease); }
-    .input-shell { transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease), background 180ms var(--ease); }
-    .input-shell:hover { border-color: rgba(255,255,255,0.28); background: rgba(14, 20, 34, 0.65); }
-    .dropzone:active { transform: scale(0.99); }
-
-    /* Main Glass Card */
-    .card { border-radius: 26px; padding: 1.4rem; margin-bottom: 1.15rem; }
-    .card-head { margin-bottom: 1.1rem; }
-    .card-head h1 { margin: 0 0 0.25rem; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+    .card:hover .card-glare::before { opacity: 1; }
+    .card > *:not(.card-glare) { position: relative; z-index: 1; }
+    .card-head { margin-bottom: 1.15rem; }
+    .card-head h1 { margin: 0 0 0.25rem; font-size: 1.32rem; font-weight: 700; letter-spacing: -0.02em; }
     .card-head p { margin: 0; font-size: 0.86rem; color: var(--muted); }
 
-    /* GlassInput + Shake Error */
+    /* Field + GlassInput */
     .field { position: relative; margin-bottom: 1rem; }
-    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.82); margin: 0 0 0.38rem 0.25rem; }
+    .field.open-select { z-index: 70; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.86); margin: 0 0 0.38rem 0.25rem; }
     .input-shell {
       position: relative; display: flex; align-items: center; gap: 0.55rem; height: 46px; padding: 0 0.85rem;
-      border-radius: 16px; background: rgba(10, 14, 24, 0.52); border: 1px solid rgba(255,255,255,0.15);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12); transition: border-color 180ms, box-shadow 180ms;
+      border-radius: 16px; background: rgba(10, 14, 24, 0.52); border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16); transition: border-color 180ms, box-shadow 180ms, background 180ms;
     }
-    .input-shell:focus-within { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(10,108,255,0.22), inset 0 1px 0 rgba(255,255,255,0.2); }
+    .input-shell:hover { border-color: rgba(255,255,255,0.3); background: rgba(14, 20, 34, 0.62); }
+    .input-shell:focus-within { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(10,108,255,0.24), inset 0 1px 0 rgba(255,255,255,0.22); }
     .input-shell svg { width: 17px; height: 17px; color: var(--muted); flex-shrink: 0; }
-    .input-shell input, .input-shell select {
+    .input-shell input {
       width: 100%; height: 100%; border: none; outline: none; background: transparent; color: var(--text);
       font-size: 0.9rem; font-family: inherit;
     }
-    .input-shell select option { background: #101624; color: #fff; }
+    .input-shell input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Custom Liquid GlassSelect */
+    .gselect { position: relative; }
+    .gselect-trigger {
+      width: 100%; height: 46px; padding: 0 0.9rem; border-radius: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+      background: linear-gradient(180deg, rgba(255,255,255,0.11), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.2);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
+      color: var(--text); font-size: 0.9rem; font-family: inherit; cursor: pointer; text-align: left;
+      transition: transform 180ms var(--spring), border-color 180ms, background 180ms;
+    }
+    .gselect-trigger:hover { border-color: rgba(255,255,255,0.34); background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06)); }
+    .gselect-trigger:active { transform: scale(0.985); }
+    .gselect-left { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow: hidden; }
+    .gselect-left span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gselect-left svg, .gselect-chev { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 240ms var(--spring); }
+    .gselect.open .gselect-chev { transform: rotate(180deg); color: #fff; }
+    .gselect-pop {
+      position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 20px; padding: 6px;
+      background: rgba(11, 16, 28, 0.88);
+      backdrop-filter: blur(28px) saturate(220%);
+      -webkit-backdrop-filter: blur(28px) saturate(220%);
+      border: 1px solid rgba(255,255,255,0.26);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), 0 26px 56px -12px rgba(0,0,0,0.88);
+      opacity: 0; transform: translateY(-10px) scale(0.95); transform-origin: top center;
+      pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 80;
+    }
+    .gselect.open .gselect-pop { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+    .gselect-opt {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      padding: 0.62rem 0.8rem; border: none; border-radius: 13px; background: transparent; color: var(--text);
+      font-size: 0.86rem; text-align: left; cursor: pointer;
+      opacity: 0; transform: translateY(-4px);
+      transition: background 140ms var(--ease), opacity 200ms var(--ease), transform 220ms var(--spring);
+    }
+    .gselect.open .gselect-opt { opacity: 1; transform: translateY(0); }
+    .gselect-opt:hover { background: rgba(255,255,255,0.12); }
+    .gselect-opt.selected { background: rgba(10, 108, 255, 0.24); color: #fff; font-weight: 600; }
+    .gselect-opt .sub-tag { font-size: 0.74rem; color: var(--muted); font-weight: 400; }
+    .gselect-opt .chk { width: 15px; height: 15px; color: var(--blue-light); opacity: 0; flex-shrink: 0; }
+    .gselect-opt.selected .chk { opacity: 1; }
+
+    /* Shake Error Pill */
     .field.shake { animation: fieldShake 360ms var(--ease); }
     @keyframes fieldShake {
       0%, 100% { transform: translateX(0); }
@@ -185,66 +233,66 @@
       80% { transform: translateX(3px); }
     }
     .error-pill {
-      display: inline-flex; align-items: center; gap: 0.35rem; margin-top: 0.42rem; padding: 0.28rem 0.7rem;
-      border-radius: 999px; font-size: 0.76rem; font-weight: 600; color: #ffe4e6;
-      background: rgba(225, 29, 72, 0.28); border: 1px solid rgba(251, 113, 133, 0.45);
-      backdrop-filter: blur(12px); opacity: 0; transform: translateY(-6px); pointer-events: none;
-      transition: all 220ms var(--ease); max-height: 0; overflow: hidden; padding-top: 0; padding-bottom: 0; margin-top: 0;
+      display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+      color: #ffe4e6; background: rgba(225, 29, 72, 0.3); border: 1px solid rgba(251, 113, 133, 0.48);
+      opacity: 0; transform: translateY(-6px); pointer-events: none; max-height: 0; overflow: hidden;
+      transition: all 220ms var(--ease);
     }
-    .error-pill.show { opacity: 1; transform: translateY(0); max-height: 40px; padding: 0.28rem 0.7rem; margin-top: 0.42rem; }
+    .error-pill.show { opacity: 1; transform: translateY(0); max-height: 40px; padding: 0.28rem 0.72rem; margin-top: 0.42rem; }
 
     /* Liquid Glass Checkboxes */
     .check-row { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.35rem 0 1.05rem; }
-    .glass-check { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; user-select: none; font-size: 0.85rem; color: rgba(255,255,255,0.88); }
+    .glass-check { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; user-select: none; font-size: 0.85rem; color: rgba(255,255,255,0.9); }
     .glass-check input { display: none; }
     .check-box {
-      width: 21px; height: 21px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.07); display: grid; place-items: center;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); transition: all 200ms var(--ease);
+      width: 21px; height: 21px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.08); display: grid; place-items: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28); transition: all 220ms var(--spring);
     }
     .glass-check.circle .check-box { border-radius: 50%; }
-    .check-box svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 2.8; fill: none; transform: scale(0); transition: transform 200ms var(--ease); }
-    .glass-check input:checked + .check-box { background: var(--blue); border-color: var(--blue-light); box-shadow: 0 0 14px rgba(10,108,255,0.55), inset 0 1px 0 rgba(255,255,255,0.45); }
+    .check-box svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 2.8; fill: none; transform: scale(0); transition: transform 220ms var(--spring); }
+    .glass-check input:checked + .check-box { background: var(--blue); border-color: var(--blue-light); box-shadow: 0 0 14px rgba(10,108,255,0.6), inset 0 1px 0 rgba(255,255,255,0.5); }
     .glass-check input:checked + .check-box svg { transform: scale(1); }
 
     /* Dropzone */
     .dropzone {
-      border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.22); padding: 1.05rem; text-align: center;
-      background: rgba(10, 14, 24, 0.38); cursor: pointer; transition: all 200ms var(--ease);
+      border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.26); padding: 1.05rem; text-align: center;
+      background: rgba(10, 14, 24, 0.36); cursor: pointer; transition: all 220ms var(--spring);
     }
-    .dropzone:hover, .dropzone.drag { border-color: var(--blue-light); background: rgba(10, 108, 255, 0.12); }
+    .dropzone:hover, .dropzone.drag { border-color: var(--blue-light); background: rgba(10, 108, 255, 0.14); transform: translateY(-1px); }
+    .dropzone:active { transform: scale(0.985); }
     .dropzone .dz-title { font-size: 0.88rem; font-weight: 600; }
     .dropzone .dz-sub { font-size: 0.76rem; color: var(--muted); margin-top: 0.25rem; }
     .apk-pill {
       margin-top: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 14px; font-size: 0.8rem;
-      background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(48, 209, 88, 0.14); border: 1px solid rgba(48, 209, 88, 0.4);
       color: #d1fae5; display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;
     }
 
     /* Live Summary Console */
     .summary {
       border-radius: 16px; padding: 0.78rem 0.9rem; margin: 1rem 0 1.2rem;
-      background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(0, 0, 0, 0.36); border: 1px solid rgba(255,255,255,0.12);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: #cbd5e1; line-height: 1.55;
     }
 
     /* GlassActionButton */
     .action-row { display: flex; flex-direction: column; align-items: center; gap: 0.65rem; }
     .glass-action {
-      position: relative; width: 100%; height: 50px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28);
+      position: relative; width: 100%; height: 50px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.34);
       background: linear-gradient(180deg, #1d7bff, #0a6cff 55%, #0754cc);
       color: #fff; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 12px 28px -8px rgba(10,108,255,0.7);
-      transition: transform 200ms var(--ease), filter 200ms var(--ease), background 300ms var(--ease);
+      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.55), 0 14px 30px -8px rgba(10,108,255,0.75);
+      transition: transform 220ms var(--spring), filter 180ms var(--ease), background 300ms var(--ease);
     }
-    .glass-action:hover { filter: brightness(1.07); transform: translateY(-1px); }
-    .glass-action:active { transform: scale(0.985); }
-    .glass-action.pending { pointer-events: none; filter: saturate(1.1); }
-    .glass-action.success { background: linear-gradient(180deg, #10b981, #059669); box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 12px 28px -8px rgba(16,185,129,0.65); }
+    .glass-action:hover { filter: brightness(1.08); transform: translateY(-2px) scale(1.01); }
+    .glass-action:active { transform: translateY(0) scale(0.97); }
+    .glass-action.pending { pointer-events: none; }
+    .glass-action.success { background: linear-gradient(180deg, #30d158, #1fa845); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.55), 0 14px 30px -8px rgba(48,209,88,0.65); }
     .droplet {
-      width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.2);
-      display: grid; place-items: center; transition: transform 320ms var(--ease), opacity 250ms;
+      width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.24);
+      display: grid; place-items: center; transition: transform 320ms var(--spring), opacity 220ms;
     }
     .glass-action.pending .droplet { transform: scale(0.4) translateX(10px); opacity: 0.5; }
     .reset-link {
@@ -253,41 +301,38 @@
     }
     .reset-link:hover { color: #fff; }
 
-    /* GlassAccordion (Safety Guards) */
-    .acc-wrap { border-radius: 24px; padding: 1.15rem; position: relative; }
+    /* GlassAccordion */
+    .acc-wrap { position: relative; z-index: 10; border-radius: 24px; padding: 1.15rem; }
     .acc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem; }
     .acc-head strong { font-size: 0.9rem; letter-spacing: -0.01em; }
     .acc-nav { display: flex; gap: 0.4rem; }
-    .acc-nav button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #fff; cursor: pointer; display: grid; place-items: center; }
-    .acc-nav button:hover { background: rgba(255,255,255,0.16); }
+    .acc-nav button {
+      width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; cursor: pointer; display: grid; place-items: center;
+      transition: transform 200ms var(--spring), background 150ms;
+    }
+    .acc-nav button:hover { background: rgba(255,255,255,0.18); transform: scale(1.06); }
+    .acc-nav button:active { transform: scale(0.92); }
     .acc-list { display: flex; flex-direction: column; gap: 0.5rem; }
-    .acc-item {
-      border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.045);
-      overflow: hidden; transition: all 260ms var(--ease);
-    }
-    .acc-item.open { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.24); }
-    .acc-trigger {
-      width: 100%; border: none; background: transparent; color: #fff; padding: 0.72rem 0.95rem;
-      display: flex; align-items: center; justify-content: space-between; font-size: 0.86rem; font-weight: 600; cursor: pointer;
-    }
+    .acc-item { border-radius: 16px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); overflow: hidden; transition: all 260ms var(--ease); }
+    .acc-item.open { background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.28); }
+    .acc-trigger { width: 100%; border: none; background: transparent; color: #fff; padding: 0.72rem 0.95rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
     .acc-body { max-height: 0; opacity: 0; padding: 0 0.95rem; font-size: 0.82rem; color: var(--muted); line-height: 1.5; transition: all 260ms var(--ease); }
     .acc-item.open .acc-body { max-height: 120px; opacity: 1; padding: 0 0.95rem 0.8rem; }
 
-    /* GlassToaster (Top-Right Notifications) */
-    #toaster { position: fixed; top: 16px; right: 16px; z-index: 100; display: flex; flex-direction: column; gap: 0.55rem; width: min(330px, calc(100vw - 32px)); pointer-events: none; }
+    /* GlassToaster */
+    #toaster { position: fixed; top: 16px; right: 16px; z-index: 130; display: flex; flex-direction: column; gap: 0.55rem; width: min(330px, calc(100vw - 32px)); pointer-events: none; }
     .toast {
       pointer-events: auto; border-radius: 18px; padding: 0.78rem 0.9rem;
       display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem;
-      animation: toastIn 320ms var(--ease);
+      animation: toastIn 320ms var(--spring);
     }
-    @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
     .toast-title { font-size: 0.84rem; font-weight: 650; }
     .toast-desc { font-size: 0.76rem; color: var(--muted); margin-top: 0.15rem; }
-    .toast-x { border: none; background: rgba(255,255,255,0.1); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 0.75rem; flex-shrink: 0; }
+    .toast-x { border: none; background: rgba(255,255,255,0.14); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 0.75rem; flex-shrink: 0; }
 
-    @media (max-width: 520px) {
-      .brand span { display: none; }
-    }
+    @media (max-width: 520px) { .brand span { display: none; } }
   </style>
 </head>
 <body>
@@ -301,7 +346,9 @@
       </filter>
     </defs>
   </svg>
-  <div class="ambient"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
+
+  <!-- Live Marquee Colour Rows behind Glass -->
+  <div id="marqueeStage" class="marquee-stage" aria-hidden="true"></div>
   <div id="bgGrid" class="bg-grid" aria-hidden="true"></div>
   <div id="sweepLayer" aria-hidden="true"></div>
   <div id="toaster" aria-live="polite"></div>
@@ -314,45 +361,60 @@
         <span>ColorOS Replacer</span>
       </div>
 
-      <div class="btn-group" role="tablist" aria-label="Builder Mode">
+      <!-- Sliding-Lens GlassTabs -->
+      <div id="modeTabs" class="glass-tabs" data-active="REPLACE" role="tablist" aria-label="Builder Mode">
+        <div class="tab-lens"></div>
         <button id="modeReplace" class="active" onclick="setMode('REPLACE')">Replace</button>
-        <div class="sep"></div>
         <button id="modeRestore" onclick="setMode('RESTORE')">Rollback</button>
       </div>
 
+      <!-- GlassMenu (Tool Utilities, no duplicate presets) -->
       <div class="menu-wrap">
-        <button class="icon-btn" aria-label="Quick Presets Menu" onclick="toggleMenu(event)">
+        <button class="icon-btn" aria-label="More actions" onclick="toggleMenu(event)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
         </button>
-        <div id="glassMenu" class="menu-pop glass">
-          <button class="menu-item" onclick="applyQuickPreset('app/LatinImeGoogle','LatinImeGoogle.apk','com.google.android.inputmethod.latin')">Keyboard (LatinImeGoogle)</button>
-          <button class="menu-item" onclick="applyQuickPreset('app/OppoBrowser','OppoBrowser.apk','com.heytap.browser')">ColorOS Browser</button>
-          <button class="menu-item" onclick="applyQuickPreset('app/Calculator2','Calculator2.apk','com.coloros.calculator')">ColorOS Calculator</button>
-          <button class="menu-item" onclick="applyQuickPreset('priv-app/OppoMusic','OppoMusic.apk','com.oppo.music')">ColorOS Music</button>
+        <div id="glassMenu" class="menu-pop">
+          <button class="menu-item" onclick="copyCliCommand()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Copy CLI command
+          </button>
+          <button class="menu-item" onclick="downloadTemplate()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download update-binary
+          </button>
+          <button class="menu-item" onclick="toggleMarquee()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <span id="marqueeLabel">Pause live refraction</span>
+          </button>
           <div class="menu-sep"></div>
-          <button class="menu-item" onclick="resetForm()">Start over / Reset</button>
+          <button class="menu-item destructive" onclick="resetForm()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            Reset form
+          </button>
         </div>
       </div>
     </header>
 
     <!-- Main Builder Card -->
     <main class="card glass">
+      <div class="card-glare"></div>
       <div class="card-head">
         <h1 id="cardTitle">Replace System App</h1>
         <p>100% local &amp; privacy-first. Packaged in your browser via repo-hosted <code>fflate</code>.</p>
       </div>
 
+      <!-- Custom Liquid GlassSelect: Target System App Folder -->
       <div class="field" id="fTarget">
-        <label for="targetSelect">Target System App Folder</label>
-        <div class="input-shell">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          <select id="targetSelect" onchange="onPresetChange()">
-            <option value="app/LatinImeGoogle" data-apk="LatinImeGoogle.apk">app/LatinImeGoogle (Keyboard)</option>
-            <option value="app/OppoBrowser" data-apk="OppoBrowser.apk">app/OppoBrowser (Browser)</option>
-            <option value="app/Calculator2" data-apk="Calculator2.apk">app/Calculator2 (Calculator)</option>
-            <option value="priv-app/OppoMusic" data-apk="OppoMusic.apk">priv-app/OppoMusic (Music)</option>
-            <option value="custom" data-apk="AUTO">Custom Folder...</option>
-          </select>
+        <label>Target System App Folder</label>
+        <div class="gselect" id="selTarget">
+          <button type="button" class="gselect-trigger" onclick="toggleSelect('selTarget', event)">
+            <span class="gselect-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+              <span id="selTargetLabel">app/LatinImeGoogle (Keyboard)</span>
+            </span>
+            <svg class="gselect-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="gselect-pop" id="selTargetPop"></div>
         </div>
       </div>
 
@@ -409,21 +471,25 @@
         </div>
       </div>
 
-      <div class="field">
-        <label for="compatMode">Compatibility &amp; Abort Guard Mode</label>
-        <div class="input-shell">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <select id="compatMode" onchange="updateSummary()">
-            <option value="CPH2015_STRICT">CPH2015_STRICT — Oppo A31 (OP4C7D / SDK 28 only)</option>
-            <option value="COLOROS_MULTI_OS">COLOROS_MULTI_OS — ColorOS / Oppo / Realme (SDK 28+ RW)</option>
-          </select>
+      <!-- Custom Liquid GlassSelect: Compatibility Mode -->
+      <div class="field" id="fCompat">
+        <label>Compatibility &amp; Abort Guard Mode</label>
+        <div class="gselect" id="selCompat">
+          <button type="button" class="gselect-trigger" onclick="toggleSelect('selCompat', event)">
+            <span class="gselect-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span id="selCompatLabel">CPH2015_STRICT — Oppo A31 (SDK 28 only)</span>
+            </span>
+            <svg class="gselect-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="gselect-pop" id="selCompatPop"></div>
         </div>
       </div>
 
       <div id="summary" class="summary"></div>
 
       <div class="action-row">
-        <button id="actionBtn" class="glass-action" onclick="buildZip(event)">
+        <button id="actionBtn" class="glass-action" onclick="buildZip()">
           <span class="droplet">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
           </span>
@@ -436,7 +502,7 @@
       </div>
     </main>
 
-    <!-- GlassAccordion: Safety Guards -->
+    <!-- GlassAccordion -->
     <section class="acc-wrap glass" aria-label="Built-in Safety Guards">
       <div class="acc-head">
         <strong>Pre-Flash Safety Guards</strong>
@@ -451,7 +517,30 @@
   </div>
 
 <script>
-  // 1. Render fading fine grid using exact radial falloff math
+  // 1. Live Marquee Colour Pills behind GlassCard
+  (function initMarquee() {
+    const colours = ['#0a84ff', '#ff6b3d', '#30d158', '#ff375f', '#ffd60a', '#bf5af2'];
+    const stage = document.getElementById('marqueeStage');
+    [{ shift: 0, dur: 40, rev: false }, { shift: 3, dur: 48, rev: true }].forEach(cfg => {
+      const row = document.createElement('div');
+      row.className = 'marquee-row' + (cfg.rev ? ' rev' : '');
+      row.style.setProperty('--dur', cfg.dur + 's');
+      for (let h = 0; h < 2; h++) {
+        const half = document.createElement('div');
+        half.className = 'marquee-half';
+        for (let i = 0; i < colours.length * 2; i++) {
+          const pill = document.createElement('span');
+          pill.className = 'marquee-pill';
+          pill.style.background = colours[(i + cfg.shift) % colours.length];
+          half.appendChild(pill);
+        }
+        row.appendChild(half);
+      }
+      stage.appendChild(row);
+    });
+  })();
+
+  // 2. Fading Fine Grid
   (function initGrid() {
     const COLS = 15, ROWS = 13;
     const grid = document.getElementById('bgGrid');
@@ -459,15 +548,127 @@
     for (let i = 0; i < COLS * ROWS; i++) {
       const col = i % COLS, row = Math.floor(i / COLS);
       const dist = Math.hypot((col - (COLS - 1) / 2) / (COLS / 2), (row - (ROWS - 1) / 2) / (ROWS / 2));
-      const op = Math.min(1, Math.max(0, (1 - dist) / 0.45));
       const cell = document.createElement('span');
-      cell.style.opacity = op.toFixed(3);
+      cell.style.opacity = Math.min(1, Math.max(0, (1 - dist) / 0.45)).toFixed(3);
       frag.appendChild(cell);
     }
     grid.appendChild(frag);
   })();
 
-  // 2. GlassAccordion data
+  // 3. Custom Liquid GlassSelect Data & Renderer
+  const TARGET_OPTIONS = [
+    { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin' },
+    { value: 'app/OppoBrowser', label: 'app/OppoBrowser', sub: 'ColorOS Browser', apk: 'OppoBrowser.apk', pkg: 'com.heytap.browser' },
+    { value: 'app/Calculator2', label: 'app/Calculator2', sub: 'Calculator', apk: 'Calculator2.apk', pkg: 'com.coloros.calculator' },
+    { value: 'priv-app/OppoMusic', label: 'priv-app/OppoMusic', sub: 'Music Player', apk: 'OppoMusic.apk', pkg: 'com.oppo.music' },
+    { value: 'custom', label: 'Custom Folder…', sub: 'Enter any app/ or priv-app/', apk: 'AUTO', pkg: '' }
+  ];
+  const COMPAT_OPTIONS = [
+    { value: 'CPH2015_STRICT', label: 'CPH2015_STRICT', sub: 'Oppo A31 · OP4C7D · SDK 28 only' },
+    { value: 'COLOROS_MULTI_OS', label: 'COLOROS_MULTI_OS', sub: 'ColorOS / Oppo / Realme · SDK 28+ RW' }
+  ];
+
+  let selectedTarget = 'app/LatinImeGoogle';
+  let selectedCompat = 'CPH2015_STRICT';
+  let actionMode = 'REPLACE';
+  let validatedApkBytes = null;
+  let validatedApkName = '';
+  let marqueeOn = true;
+
+  function renderSelects() {
+    const chkSvg = '<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>';
+    document.getElementById('selTargetPop').innerHTML = TARGET_OPTIONS.map((o, idx) => `
+      <button type="button" class="gselect-opt ${o.value === selectedTarget ? 'selected' : ''}" style="transition-delay:${idx * 25}ms" onclick="pickTarget('${o.value}')">
+        <span>${o.label} <span class="sub-tag">· ${o.sub}</span></span>${chkSvg}
+      </button>
+    `).join('');
+    const tObj = TARGET_OPTIONS.find(o => o.value === selectedTarget);
+    document.getElementById('selTargetLabel').textContent = tObj ? `${tObj.label} (${tObj.sub})` : selectedTarget;
+
+    document.getElementById('selCompatPop').innerHTML = COMPAT_OPTIONS.map((o, idx) => `
+      <button type="button" class="gselect-opt ${o.value === selectedCompat ? 'selected' : ''}" style="transition-delay:${idx * 25}ms" onclick="pickCompat('${o.value}')">
+        <span>${o.label} <span class="sub-tag">· ${o.sub}</span></span>${chkSvg}
+      </button>
+    `).join('');
+    const cObj = COMPAT_OPTIONS.find(o => o.value === selectedCompat);
+    document.getElementById('selCompatLabel').textContent = cObj ? `${cObj.label} — ${cObj.sub}` : selectedCompat;
+  }
+
+  function closeAllPopups() {
+    document.getElementById('glassMenu').classList.remove('open');
+    document.querySelectorAll('.gselect.open').forEach(el => {
+      el.classList.remove('open');
+      el.closest('.field')?.classList.remove('open-select');
+    });
+  }
+
+  function toggleSelect(id, e) {
+    e.stopPropagation();
+    const el = document.getElementById(id);
+    const wasOpen = el.classList.contains('open');
+    closeAllPopups();
+    if (!wasOpen) {
+      el.classList.add('open');
+      el.closest('.field')?.classList.add('open-select');
+    }
+  }
+
+  function pickTarget(val) {
+    selectedTarget = val;
+    const obj = TARGET_OPTIONS.find(o => o.value === val);
+    document.getElementById('fCustom').style.display = val === 'custom' ? 'block' : 'none';
+    if (!document.getElementById('chkAutoApk').checked && obj) {
+      document.getElementById('targetApk').value = obj.apk || 'AUTO';
+    }
+    if (document.getElementById('chkWipeData').checked && obj && obj.pkg) {
+      document.getElementById('pkgName').value = obj.pkg;
+    }
+    closeAllPopups();
+    renderSelects();
+    updateSummary();
+  }
+
+  function pickCompat(val) {
+    selectedCompat = val;
+    closeAllPopups();
+    renderSelects();
+    updateSummary();
+  }
+
+  // 4. GlassMenu Utilities
+  function toggleMenu(e) {
+    e.stopPropagation();
+    const m = document.getElementById('glassMenu');
+    const wasOpen = m.classList.contains('open');
+    closeAllPopups();
+    if (!wasOpen) m.classList.add('open');
+  }
+  document.addEventListener('click', closeAllPopups);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllPopups(); });
+
+  function copyCliCommand() {
+    const dir = getResolvedDir() || 'app/LatinImeGoogle';
+    const apk = document.getElementById('targetApk').value.trim() || 'AUTO';
+    const pkg = document.getElementById('chkWipeData').checked ? document.getElementById('pkgName').value.trim() : '';
+    const cmd = `./scripts/make_replacer_zip.sh ${dir} ${apk} ./replacement.apk ./Replace_${dir.replaceAll('/', '_')}.zip ${selectedCompat}${pkg ? ' ' + pkg : ''}`;
+    navigator.clipboard?.writeText(cmd).then(() => toast('CLI Copied', cmd)).catch(() => toast('CLI Command', cmd));
+  }
+
+  function downloadTemplate() {
+    const a = document.createElement('a');
+    a.href = './update-binary.template';
+    a.download = 'update-binary.template';
+    a.click();
+    toast('Template Downloaded', 'update-binary.template');
+  }
+
+  function toggleMarquee() {
+    marqueeOn = !marqueeOn;
+    document.getElementById('marqueeStage').classList.toggle('off', !marqueeOn);
+    document.getElementById('marqueeLabel').textContent = marqueeOn ? 'Pause live refraction' : 'Resume live refraction';
+  }
+
+  // 5. GlassAccordion
   const GUARDS = [
     { title: 'Recovery-Only Execution', text: 'Aborts immediately if flashed inside booted Android (zygote detected). Only executes inside Custom Recovery (PBRP / TWRP).' },
     { title: 'Device, SDK & Read-Write Check', text: 'Verifies /system read-write access, free space, and CPH2015 / SDK 28 (or ColorOS SDK 28+) before touching a single file.' },
@@ -476,12 +677,10 @@
   ];
   let accIdx = 0;
   function renderAcc() {
-    const list = document.getElementById('accList');
-    list.innerHTML = GUARDS.map((g, i) => `
+    document.getElementById('accList').innerHTML = GUARDS.map((g, i) => `
       <div class="acc-item ${i === accIdx ? 'open' : ''}">
         <button type="button" class="acc-trigger" onclick="openAcc(${i === accIdx ? -1 : i})">
-          <span>${g.title}</span>
-          <span>${i === accIdx ? '−' : '+'}</span>
+          <span>${g.title}</span><span>${i === accIdx ? '−' : '+'}</span>
         </button>
         <div class="acc-body">${g.text}</div>
       </div>
@@ -489,9 +688,8 @@
   }
   function openAcc(i) { accIdx = i; renderAcc(); }
   function stepAcc(d) { accIdx = accIdx < 0 ? 0 : (accIdx + d + GUARDS.length) % GUARDS.length; renderAcc(); }
-  renderAcc();
 
-  // 3. GlassToaster
+  // 6. GlassToaster & Blue Sweep
   function toast(title, desc) {
     const box = document.getElementById('toaster');
     const el = document.createElement('div');
@@ -503,157 +701,57 @@
     setTimeout(remove, 4800);
   }
 
-  // 4. Blue Sweep Wave on Success
   function triggerSweep(btn) {
     const r = btn.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const maxDim = Math.hypot(window.innerWidth, window.innerHeight) * 2.2;
     const ring = document.createElement('div');
     ring.className = 'sweep-ring';
-    ring.style.left = cx + 'px';
-    ring.style.top = cy + 'px';
+    ring.style.left = (r.left + r.width / 2) + 'px';
+    ring.style.top = (r.top + r.height / 2) + 'px';
     ring.style.width = maxDim + 'px';
     ring.style.height = maxDim + 'px';
     document.getElementById('sweepLayer').appendChild(ring);
     setTimeout(() => ring.remove(), 950);
   }
 
-  // 5. State & UI Logic
-  let actionMode = 'REPLACE';
-  let validatedApkBytes = null;
-  let validatedApkName = '';
-
-  function toggleMenu(e) { e.stopPropagation(); document.getElementById('glassMenu').classList.toggle('open'); }
-  document.addEventListener('click', () => document.getElementById('glassMenu').classList.remove('open'));
-
-  function applyQuickPreset(dir, apk, pkg) {
-    setMode('REPLACE');
-    document.getElementById('targetSelect').value = dir;
-    document.getElementById('customWrap') && (document.getElementById('customWrap').style.display = 'none');
-    document.getElementById('fCustom').style.display = 'none';
-    document.getElementById('chkAutoApk').checked = false;
-    document.getElementById('targetApk').disabled = false;
-    document.getElementById('targetApk').value = apk;
-    document.getElementById('chkWipeData').checked = true;
-    document.getElementById('fPkg').style.display = 'block';
-    document.getElementById('pkgName').value = pkg;
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
-    toast('Preset loaded', `${dir} (${apk})`);
-  }
-
+  // 7. Form Logic
   function setMode(mode) {
     actionMode = mode;
+    document.getElementById('modeTabs').setAttribute('data-active', mode);
     document.getElementById('modeReplace').classList.toggle('active', mode === 'REPLACE');
     document.getElementById('modeRestore').classList.toggle('active', mode === 'RESTORE');
     document.getElementById('replaceFields').style.display = mode === 'REPLACE' ? 'block' : 'none';
     document.getElementById('cardTitle').textContent = mode === 'REPLACE' ? 'Replace System App' : 'Build Rollback ZIP';
     resetButtonVisual();
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
-  }
-
-  function onPresetChange() {
-    const sel = document.getElementById('targetSelect');
-    const opt = sel.options[sel.selectedIndex];
-    document.getElementById('fCustom').style.display = sel.value === 'custom' ? 'block' : 'none';
-    if (!document.getElementById('chkAutoApk').checked) {
-      document.getElementById('targetApk').value = opt.getAttribute('data-apk') || 'AUTO';
-    }
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
+    updateSummary();
   }
 
   function toggleAutoApk() {
     const auto = document.getElementById('chkAutoApk').checked;
     const inp = document.getElementById('targetApk');
+    const obj = TARGET_OPTIONS.find(o => o.value === selectedTarget);
     inp.disabled = auto;
-    inp.value = auto ? 'AUTO' : (document.getElementById('targetSelect').selectedOptions[0].getAttribute('data-apk') || '');
+    inp.value = auto ? 'AUTO' : (obj ? obj.apk : '');
     clearErr('fApkName');
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
+    updateSummary();
   }
 
   function toggleWipeData() {
     const on = document.getElementById('chkWipeData').checked;
     document.getElementById('fPkg').style.display = on ? 'block' : 'none';
+    if (on && !document.getElementById('pkgName').value) {
+      const obj = TARGET_OPTIONS.find(o => o.value === selectedTarget);
+      if (obj && obj.pkg) document.getElementById('pkgName').value = obj.pkg;
+    }
     if (!on) document.getElementById('pkgName').value = '';
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
+    updateSummary();
   }
 
   function getResolvedDir() {
-    const sel = document.getElementById('targetSelect').value;
-    return sel === 'custom' ? document.getElementById('customDir').value.trim() : sel;
+    return selectedTarget === 'custom' ? document.getElementById('customDir').value.trim() : selectedTarget;
   }
 
   function isSafeToken(str) { return /^[A-Za-z0-9._\/-]+$/.test(str) && !str.includes('..'); }
-
   function showErr(fieldId, msg) {
     const f = document.getElementById(fieldId);
     const p = document.getElementById('err-' + fieldId);
@@ -661,10 +759,7 @@
     if (p) p.classList.add('show');
     if (f) { f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); }
   }
-  function clearErr(fieldId) {
-    const p = document.getElementById('err-' + fieldId);
-    if (p) p.classList.remove('show');
-  }
+  function clearErr(fieldId) { document.getElementById('err-' + fieldId)?.classList.remove('show'); }
 
   const dz = document.getElementById('dropzone');
   dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
@@ -694,32 +789,17 @@
       showErr('fFile', 'Invalid APK: ' + e.message);
       toast('Invalid APK', e.message);
     }
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
+    updateSummary();
   }
 
   function updateSummary() {
     const dir = getResolvedDir() || '<not set>';
     const apk = document.getElementById('targetApk').value.trim() || 'AUTO';
-    const guard = document.getElementById('compatMode').value;
     const sum = document.getElementById('summary');
     if (actionMode === 'REPLACE') {
-      sum.innerHTML = `MODE  : REPLACE<br>TARGET: /system/${dir}/${apk}<br>SOURCE: ${validatedApkName || 'No APK chosen'}<br>GUARD : ${guard}`;
+      sum.innerHTML = `MODE  : REPLACE<br>TARGET: /system/${dir}/${apk}<br>SOURCE: ${validatedApkName || 'No APK chosen'}<br>GUARD : ${selectedCompat}`;
     } else {
-      sum.innerHTML = `MODE  : RESTORE LATEST BACKUP<br>TARGET: /system/${dir}<br>SOURCE: /sdcard/Download/sysapp_backup/*/${dir.split('/').pop()}<br>GUARD : ${guard}`;
+      sum.innerHTML = `MODE  : RESTORE LATEST BACKUP<br>TARGET: /system/${dir}<br>SOURCE: /sdcard/Download/sysapp_backup/*/${dir.split('/').pop()}<br>GUARD : ${selectedCompat}`;
     }
   }
 
@@ -730,36 +810,22 @@
   }
 
   function resetForm() {
-    validatedApkBytes = null;
-    validatedApkName = '';
+    validatedApkBytes = null; validatedApkName = '';
+    selectedTarget = 'app/LatinImeGoogle'; selectedCompat = 'CPH2015_STRICT';
     document.getElementById('apkFile').value = '';
     document.getElementById('dzTitle').textContent = 'Tap to choose .apk or drag & drop here';
     document.getElementById('apkPill').style.display = 'none';
     document.getElementById('chkAutoApk').checked = false;
     document.getElementById('targetApk').disabled = false;
+    document.getElementById('targetApk').value = 'LatinImeGoogle.apk';
     document.getElementById('chkWipeData').checked = false;
     document.getElementById('fPkg').style.display = 'none';
     document.getElementById('pkgName').value = '';
-    document.getElementById('targetSelect').value = 'app/LatinImeGoogle';
     document.getElementById('fCustom').style.display = 'none';
-    document.getElementById('targetApk').value = 'LatinImeGoogle.apk';
     ['fCustom', 'fApkName', 'fPkg', 'fFile'].forEach(clearErr);
+    renderSelects();
     resetButtonVisual();
-  
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
-  const mainCard = document.querySelector('main.card');
-  if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
-      const r = mainCard.getBoundingClientRect();
-      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
-    });
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
-
-  updateSummary();
+    updateSummary();
     toast('Reset', 'Form cleared and ready.');
   }
 
@@ -767,7 +833,6 @@
     const dir = getResolvedDir();
     const targetApk = document.getElementById('targetApk').value.trim() || 'AUTO';
     const pkgName = document.getElementById('chkWipeData').checked ? document.getElementById('pkgName').value.trim() : '';
-    const compatMode = document.getElementById('compatMode').value;
     let ok = true;
 
     if ((!dir.startsWith('app/') && !dir.startsWith('priv-app/')) || !isSafeToken(dir)) {
@@ -794,7 +859,7 @@
       tpl = tpl.replaceAll('__TARGET_DIR__', dir)
                .replaceAll('__TARGET_APK__', targetApk)
                .replaceAll('__PKG_NAME__', pkgName)
-               .replaceAll('__COMPAT_MODE__', compatMode)
+               .replaceAll('__COMPAT_MODE__', selectedCompat)
                .replaceAll('__ACTION_MODE__', actionMode);
 
       const enc = new TextEncoder();
@@ -809,7 +874,7 @@
       const zipped = fflate.zipSync(files);
       const blob = new Blob([zipped], { type: 'application/zip' });
       const prefix = actionMode === 'REPLACE' ? 'Replace' : 'Restore';
-      const outName = `${prefix}_${dir.replaceAll('/', '_')}_${compatMode}.zip`;
+      const outName = `${prefix}_${dir.replaceAll('/', '_')}_${selectedCompat}.zip`;
 
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -827,20 +892,18 @@
     }
   }
 
-
-  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  // Pointer-reactive glare on main GlassCard
   const mainCard = document.querySelector('main.card');
   if (mainCard) {
-    mainCard.addEventListener('pointermove', (e) => {
+    mainCard.addEventListener('pointermove', e => {
       const r = mainCard.getBoundingClientRect();
       mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
       mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
     });
   }
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
-  });
 
+  renderSelects();
+  renderAcc();
   updateSummary();
 </script>
 </body>
