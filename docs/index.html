@@ -9,7 +9,7 @@
     :root {
       --bg: #07090f;
       --text: #f3f6fc;
-      --muted: rgba(226, 232, 240, 0.68);
+      --muted: rgba(226, 232, 240, 0.72);
       --blue: #0a6cff;
       --blue-deep: #0b3fb8;
       --blue-light: #5aa9ff;
@@ -27,40 +27,40 @@
       -webkit-font-smoothing: antialiased; overflow-x: hidden;
     }
 
-    /* Live Marquee behind GlassCard (from GlassCard demo) */
+    /* Live Marquee Colour Pills behind Glass (sharp edges so rim refraction visibly bends them) */
     .marquee-stage {
       position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px;
-      pointer-events: none; z-index: 0; opacity: 0.58; transition: opacity 400ms var(--ease);
-      mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%);
+      pointer-events: none; z-index: 0; opacity: 0.72; transition: opacity 400ms var(--ease);
+      mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
     }
     .marquee-stage.off { opacity: 0; }
-    .marquee-row { display: flex; width: max-content; animation: glassMarquee var(--dur, 42s) linear infinite; }
+    .marquee-row { display: flex; width: max-content; animation: glassMarquee var(--dur, 40s) linear infinite; }
     .marquee-row.rev { animation-direction: reverse; }
     .marquee-half { display: flex; gap: 14px; padding-right: 14px; }
-    .marquee-pill { width: 140px; height: 64px; border-radius: 999px; flex-shrink: 0; filter: blur(28px); }
+    .marquee-pill { width: 104px; height: 48px; border-radius: 999px; flex-shrink: 0; }
     @keyframes glassMarquee {
       from { transform: translate3d(0, 0, 0); }
       to { transform: translate3d(-50%, 0, 0); }
     }
     @media (prefers-reduced-motion: reduce) { .marquee-row { animation: none; } }
 
-    /* Fading fine grid */
+    /* Fading fine grid behind glass */
     .bg-grid {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
       display: grid; grid-template-columns: repeat(15, 44px);
       pointer-events: none; z-index: 0;
     }
     .bg-grid span { position: relative; width: 44px; height: 44px; }
-    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.18); }
-    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.18); }
+    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.22); }
+    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.22); }
 
     /* Blue sweep wave on GlassActionButton success */
     #sweepLayer { position: fixed; inset: 0; pointer-events: none; z-index: 120; overflow: hidden; }
     .sweep-ring {
       position: absolute; border-radius: 50%; transform: translate(-50%, -50%) scale(0);
       background: radial-gradient(circle, transparent 42%, var(--blue-pale) 54%, var(--blue-light) 64%, var(--blue) 74%, var(--blue-deep) 84%, transparent 95%);
-      opacity: 0.9; animation: sweepExpand 900ms var(--ease) forwards;
+      opacity: 0.92; animation: sweepExpand 900ms var(--ease) forwards;
     }
     @keyframes sweepExpand {
       0% { transform: translate(-50%, -50%) scale(0); opacity: 0.92; }
@@ -70,16 +70,21 @@
 
     .app { position: relative; z-index: 2; max-width: 660px; margin: 0 auto; padding: 1.25rem 1rem 4.5rem; }
 
-    /* Frosted Glassmorphism Material */
-    .glass {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(20, 26, 42, 0.56) 100%);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.20);
+    /* Optical Liquid Glass Surface (Curved Bezel Displacement + Frosted Saturation + Specular Rim) */
+    .liquid-glass {
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.16) 0%, rgba(16, 22, 36, 0.52) 52%, rgba(255, 255, 255, 0.10) 100%);
+      backdrop-filter: blur(16px) saturate(210%) brightness(1.1);
+      -webkit-backdrop-filter: blur(16px) saturate(210%) brightness(1.1);
+      border: 1px solid rgba(255, 255, 255, 0.30);
       box-shadow:
-        inset 0 1px 0 0 rgba(255, 255, 255, 0.38),
-        inset 0 -1px 0 0 rgba(255, 255, 255, 0.08),
-        0 20px 44px -14px rgba(0, 0, 0, 0.65);
+        inset 0 1.5px 0 0 rgba(255, 255, 255, 0.62),
+        inset 0 -1.5px 0 0 rgba(255, 255, 255, 0.16),
+        inset 1.5px 0 0 0 rgba(255, 255, 255, 0.28),
+        inset -1px 0 0 0 rgba(255, 255, 255, 0.14),
+        0 24px 48px -14px rgba(0, 0, 0, 0.72);
+    }
+    .liquid-glass.refract-ready {
+      backdrop-filter: url(#bezel-refract) blur(14px) saturate(215%) brightness(1.1);
     }
 
     /* Top Toolbar */
@@ -94,14 +99,14 @@
     /* Sliding-Lens GlassTabs */
     .glass-tabs {
       position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px;
-      border-radius: 999px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 999px; background: rgba(0, 0, 0, 0.34); border: 1px solid rgba(255, 255, 255, 0.18);
     }
     .tab-lens {
       position: absolute; top: 3px; left: 3px; width: calc(50% - 3px); height: calc(100% - 6px);
       border-radius: 999px; pointer-events: none;
-      background: linear-gradient(180deg, rgba(255,255,255,0.32), rgba(255,255,255,0.12));
-      border: 1px solid rgba(255,255,255,0.38);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 6px 14px rgba(0,0,0,0.35);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12));
+      border: 1px solid rgba(255, 255, 255, 0.44);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 14px rgba(0, 0, 0, 0.38);
       transition: transform 340ms var(--spring);
     }
     .glass-tabs[data-active="RESTORE"] .tab-lens { transform: translateX(100%); }
@@ -112,22 +117,22 @@
     }
     .glass-tabs button.active { color: #fff; }
 
-    /* GlassMenu (quick tempo, floats cleanly above everything) */
+    /* GlassMenu */
     .menu-wrap { position: relative; }
     .icon-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
-      background: rgba(255,255,255,0.09); color: var(--text); display: grid; place-items: center;
+      width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.26);
+      background: rgba(255, 255, 255, 0.10); color: var(--text); display: grid; place-items: center;
       cursor: pointer; transition: transform 220ms var(--spring), background 180ms var(--ease);
     }
-    .icon-btn:hover { background: rgba(255,255,255,0.18); transform: scale(1.07); }
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.20); transform: scale(1.07); }
     .icon-btn:active { transform: scale(0.92); }
     .menu-pop {
-      position: absolute; right: 0; top: 48px; width: 248px; border-radius: 20px; padding: 6px;
-      background: linear-gradient(155deg, rgba(32, 40, 62, 0.78), rgba(16, 21, 35, 0.74));
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 24px 50px -12px rgba(0, 0, 0, 0.8);
+      position: absolute; right: 0; top: 48px; width: 248px; border-radius: 22px; padding: 6px;
+      background: linear-gradient(155deg, rgba(28, 36, 56, 0.82), rgba(14, 19, 32, 0.80));
+      backdrop-filter: blur(26px) saturate(210%);
+      -webkit-backdrop-filter: blur(26px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.30);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 26px 54px -12px rgba(0, 0, 0, 0.85);
       opacity: 0; transform: translateY(-10px) scale(0.92); transform-origin: top right;
       pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 90;
     }
@@ -138,19 +143,19 @@
       font-size: 0.84rem; font-weight: 500; text-align: left; cursor: pointer;
       transition: background 150ms var(--ease), transform 160ms var(--spring);
     }
-    .menu-item:hover { background: rgba(255,255,255,0.12); }
+    .menu-item:hover { background: rgba(255, 255, 255, 0.14); }
     .menu-item:active { transform: scale(0.96); }
     .menu-item.destructive { color: #ff6961; }
-    .menu-item.destructive:hover { background: rgba(255, 69, 58, 0.16); }
-    .menu-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.88; }
-    .menu-sep { height: 1px; background: rgba(255,255,255,0.14); margin: 5px 8px; }
+    .menu-item.destructive:hover { background: rgba(255, 69, 58, 0.18); }
+    .menu-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.9; }
+    .menu-sep { height: 1px; background: rgba(255, 255, 255, 0.15); margin: 5px 8px; }
 
-    /* Main GlassCard (overflow: visible so GlassSelect dropdowns never clip) */
+    /* Main GlassCard */
     .card { position: relative; z-index: 20; border-radius: 28px; padding: 1.45rem; margin-bottom: 1.15rem; overflow: visible; }
     .card-glare { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
     .card-glare::before {
       content: ""; position: absolute; inset: 0;
-      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.22), rgba(90,169,255,0.08) 35%, transparent 68%);
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.24), rgba(90,169,255,0.09) 35%, transparent 68%);
       opacity: 0; transition: opacity 250ms var(--ease);
     }
     .card:hover .card-glare::before { opacity: 1; }
@@ -161,15 +166,15 @@
 
     /* Field + GlassInput */
     .field { position: relative; margin-bottom: 1rem; }
-    .field.open-select { z-index: 70; }
-    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.86); margin: 0 0 0.38rem 0.25rem; }
+    .field.open-select { z-index: 80; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: rgba(255,255,255,0.88); margin: 0 0 0.38rem 0.25rem; }
     .input-shell {
       position: relative; display: flex; align-items: center; gap: 0.55rem; height: 46px; padding: 0 0.85rem;
-      border-radius: 16px; background: rgba(10, 14, 24, 0.52); border: 1px solid rgba(255,255,255,0.18);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16); transition: border-color 180ms, box-shadow 180ms, background 180ms;
+      border-radius: 16px; background: rgba(10, 14, 24, 0.56); border: 1px solid rgba(255,255,255,0.20);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); transition: border-color 180ms, box-shadow 180ms, background 180ms;
     }
-    .input-shell:hover { border-color: rgba(255,255,255,0.3); background: rgba(14, 20, 34, 0.62); }
-    .input-shell:focus-within { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(10,108,255,0.24), inset 0 1px 0 rgba(255,255,255,0.22); }
+    .input-shell:hover { border-color: rgba(255,255,255,0.34); background: rgba(14, 20, 34, 0.66); }
+    .input-shell:focus-within { border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(10,108,255,0.26), inset 0 1px 0 rgba(255,255,255,0.24); }
     .input-shell svg { width: 17px; height: 17px; color: var(--muted); flex-shrink: 0; }
     .input-shell input {
       width: 100%; height: 100%; border: none; outline: none; background: transparent; color: var(--text);
@@ -182,48 +187,45 @@
     .gselect-trigger {
       width: 100%; height: 46px; padding: 0 0.9rem; border-radius: 16px;
       display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
-      background: linear-gradient(180deg, rgba(255,255,255,0.11), rgba(255,255,255,0.04));
-      border: 1px solid rgba(255,255,255,0.2);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
+      background: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05));
+      border: 1px solid rgba(255,255,255,0.24);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32);
       color: var(--text); font-size: 0.9rem; font-family: inherit; cursor: pointer; text-align: left;
       transition: transform 180ms var(--spring), border-color 180ms, background 180ms;
     }
-    .gselect-trigger:hover { border-color: rgba(255,255,255,0.34); background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06)); }
+    .gselect-trigger:hover { border-color: rgba(255,255,255,0.38); background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.07)); }
     .gselect-trigger:active { transform: scale(0.985); }
     .gselect-left { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow: hidden; }
     .gselect-left span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .gselect-left svg, .gselect-chev { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 240ms var(--spring); }
     .gselect.open .gselect-chev { transform: rotate(180deg); color: #fff; }
+
     .gselect-pop {
-      position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 20px; padding: 6px;
-      background: linear-gradient(155deg, rgba(32, 40, 62, 0.78), rgba(16, 21, 35, 0.74));
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 24px 52px -12px rgba(0, 0, 0, 0.82);
-      opacity: 0; transform: translateY(-10px) scaleY(0.9) scaleX(0.97); transform-origin: top center;
-      pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 80;
+      position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 22px; padding: 6px;
+      background: linear-gradient(155deg, rgba(28, 36, 56, 0.84), rgba(14, 19, 32, 0.82));
+      backdrop-filter: blur(28px) saturate(210%);
+      -webkit-backdrop-filter: blur(28px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.30);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.52), 0 28px 56px -12px rgba(0, 0, 0, 0.88);
+      opacity: 0; transform: translateY(-10px) scale(0.95); transform-origin: top center;
+      pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 95;
     }
     .gselect.open .gselect-pop {
-      position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 20px; padding: 6px;
-      background: linear-gradient(155deg, rgba(32, 40, 62, 0.78), rgba(16, 21, 35, 0.74));
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 24px 52px -12px rgba(0, 0, 0, 0.82);
-      opacity: 0; transform: translateY(-10px) scaleY(0.9) scaleX(0.97); transform-origin: top center;
-      pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 80;
+      opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
     }
     .gselect-opt {
       width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-      padding: 0.62rem 0.8rem; border: none; border-radius: 13px; background: transparent; color: var(--text);
+      padding: 0.62rem 0.8rem; border: 1px solid transparent; border-radius: 13px; background: transparent; color: var(--text);
       font-size: 0.86rem; text-align: left; cursor: pointer;
-      opacity: 0; transform: translateY(-4px);
-      transition: background 140ms var(--ease), opacity 200ms var(--ease), transform 220ms var(--spring);
+      transition: background 140ms var(--ease), transform 180ms var(--spring), border-color 140ms;
     }
-    .gselect.open .gselect-opt { opacity: 1; transform: translateY(0); }
-    .gselect-opt:hover { background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.09)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); transform: scale(1.01); }
-    .gselect-opt.selected { background: linear-gradient(180deg, rgba(10,108,255,0.42), rgba(10,108,255,0.22)); border: 1px solid rgba(90,169,255,0.45); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); color: #fff; font-weight: 600; }
+    .gselect-opt:hover { background: rgba(255, 255, 255, 0.13); transform: scale(1.01); }
+    .gselect-opt.selected {
+      background: linear-gradient(180deg, rgba(10, 108, 255, 0.42), rgba(10, 108, 255, 0.22));
+      border-color: rgba(90, 169, 255, 0.48);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      color: #fff; font-weight: 600;
+    }
     .gselect-opt .sub-tag { font-size: 0.74rem; color: var(--muted); font-weight: 400; }
     .gselect-opt .chk { width: 15px; height: 15px; color: var(--blue-light); opacity: 0; flex-shrink: 0; }
     .gselect-opt.selected .chk { opacity: 1; }
@@ -239,7 +241,7 @@
     }
     .error-pill {
       display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
-      color: #ffe4e6; background: rgba(225, 29, 72, 0.3); border: 1px solid rgba(251, 113, 133, 0.48);
+      color: #ffe4e6; background: rgba(225, 29, 72, 0.32); border: 1px solid rgba(251, 113, 133, 0.50);
       opacity: 0; transform: translateY(-6px); pointer-events: none; max-height: 0; overflow: hidden;
       transition: all 220ms var(--ease);
     }
@@ -247,54 +249,54 @@
 
     /* Liquid Glass Checkboxes */
     .check-row { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.35rem 0 1.05rem; }
-    .glass-check { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; user-select: none; font-size: 0.85rem; color: rgba(255,255,255,0.9); }
+    .glass-check { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; user-select: none; font-size: 0.85rem; color: rgba(255,255,255,0.92); }
     .glass-check input { display: none; }
     .check-box {
-      width: 21px; height: 21px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28);
-      background: rgba(255,255,255,0.08); display: grid; place-items: center;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28); transition: all 220ms var(--spring);
+      width: 21px; height: 21px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.30);
+      background: rgba(255,255,255,0.09); display: grid; place-items: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32); transition: all 220ms var(--spring);
     }
     .glass-check.circle .check-box { border-radius: 50%; }
     .check-box svg { width: 13px; height: 13px; stroke: #fff; stroke-width: 2.8; fill: none; transform: scale(0); transition: transform 220ms var(--spring); }
-    .glass-check input:checked + .check-box { background: var(--blue); border-color: var(--blue-light); box-shadow: 0 0 14px rgba(10,108,255,0.6), inset 0 1px 0 rgba(255,255,255,0.5); }
+    .glass-check input:checked + .check-box { background: var(--blue); border-color: var(--blue-light); box-shadow: 0 0 14px rgba(10,108,255,0.65), inset 0 1px 0 rgba(255,255,255,0.52); }
     .glass-check input:checked + .check-box svg { transform: scale(1); }
 
     /* Dropzone */
     .dropzone {
-      border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.26); padding: 1.05rem; text-align: center;
-      background: rgba(10, 14, 24, 0.36); cursor: pointer; transition: all 220ms var(--spring);
+      border-radius: 18px; border: 1.5px dashed rgba(255,255,255,0.28); padding: 1.05rem; text-align: center;
+      background: rgba(10, 14, 24, 0.42); cursor: pointer; transition: all 220ms var(--spring);
     }
-    .dropzone:hover, .dropzone.drag { border-color: var(--blue-light); background: rgba(10, 108, 255, 0.14); transform: translateY(-1px); }
+    .dropzone:hover, .dropzone.drag { border-color: var(--blue-light); background: rgba(10, 108, 255, 0.16); transform: translateY(-1px); }
     .dropzone:active { transform: scale(0.985); }
     .dropzone .dz-title { font-size: 0.88rem; font-weight: 600; }
     .dropzone .dz-sub { font-size: 0.76rem; color: var(--muted); margin-top: 0.25rem; }
     .apk-pill {
       margin-top: 0.6rem; padding: 0.5rem 0.8rem; border-radius: 14px; font-size: 0.8rem;
-      background: rgba(48, 209, 88, 0.14); border: 1px solid rgba(48, 209, 88, 0.4);
+      background: rgba(48, 209, 88, 0.16); border: 1px solid rgba(48, 209, 88, 0.44);
       color: #d1fae5; display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;
     }
 
     /* Live Summary Console */
     .summary {
       border-radius: 16px; padding: 0.78rem 0.9rem; margin: 1rem 0 1.2rem;
-      background: rgba(0, 0, 0, 0.36); border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(0, 0, 0, 0.40); border: 1px solid rgba(255,255,255,0.14);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: #cbd5e1; line-height: 1.55;
     }
 
     /* GlassActionButton */
     .action-row { display: flex; flex-direction: column; align-items: center; gap: 0.65rem; }
     .glass-action {
-      position: relative; width: 100%; height: 50px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.34);
+      position: relative; width: 100%; height: 50px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.36);
       background: linear-gradient(180deg, #1d7bff, #0a6cff 55%, #0754cc);
       color: #fff; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
-      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.55), 0 14px 30px -8px rgba(10,108,255,0.75);
+      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.58), 0 14px 30px -8px rgba(10,108,255,0.78);
       transition: transform 220ms var(--spring), filter 180ms var(--ease), background 300ms var(--ease);
     }
     .glass-action:hover { filter: brightness(1.08); transform: translateY(-2px) scale(1.01); }
     .glass-action:active { transform: translateY(0) scale(0.97); }
     .glass-action.pending { pointer-events: none; }
-    .glass-action.success { background: linear-gradient(180deg, #30d158, #1fa845); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.55), 0 14px 30px -8px rgba(48,209,88,0.65); }
+    .glass-action.success { background: linear-gradient(180deg, #30d158, #1fa845); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.58), 0 14px 30px -8px rgba(48,209,88,0.68); }
     .droplet {
       width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,0.24);
       display: grid; place-items: center; transition: transform 320ms var(--spring), opacity 220ms;
@@ -307,20 +309,20 @@
     .reset-link:hover { color: #fff; }
 
     /* GlassAccordion */
-    .acc-wrap { position: relative; z-index: 10; border-radius: 24px; padding: 1.15rem; }
+    .acc-wrap { position: relative; z-index: 10; border-radius: 26px; padding: 1.15rem; }
     .acc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem; }
     .acc-head strong { font-size: 0.9rem; letter-spacing: -0.01em; }
     .acc-nav { display: flex; gap: 0.4rem; }
     .acc-nav button {
-      width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2);
-      background: rgba(255,255,255,0.08); color: #fff; cursor: pointer; display: grid; place-items: center;
+      width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.10); color: #fff; cursor: pointer; display: grid; place-items: center;
       transition: transform 200ms var(--spring), background 150ms;
     }
-    .acc-nav button:hover { background: rgba(255,255,255,0.18); transform: scale(1.06); }
+    .acc-nav button:hover { background: rgba(255,255,255,0.20); transform: scale(1.06); }
     .acc-nav button:active { transform: scale(0.92); }
     .acc-list { display: flex; flex-direction: column; gap: 0.5rem; }
-    .acc-item { border-radius: 18px; border: 1px solid rgba(255,255,255,0.22); background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); overflow: hidden; transition: all 280ms var(--spring); }
-    .acc-item.open { background: linear-gradient(145deg, rgba(255,255,255,0.20), rgba(255,255,255,0.07)); border-color: rgba(255,255,255,0.42); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.6), 0 12px 28px -10px rgba(0,0,0,0.5); }
+    .acc-item { border-radius: 18px; border: 1px solid rgba(255,255,255,0.20); background: rgba(255,255,255,0.06); overflow: hidden; transition: all 260ms var(--ease); }
+    .acc-item.open { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.34); }
     .acc-trigger { width: 100%; border: none; background: transparent; color: #fff; padding: 0.72rem 0.95rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
     .acc-body { max-height: 0; opacity: 0; padding: 0 0.95rem; font-size: 0.82rem; color: var(--muted); line-height: 1.5; transition: all 260ms var(--ease); }
     .acc-item.open .acc-body { max-height: 120px; opacity: 1; padding: 0 0.95rem 0.8rem; }
@@ -335,24 +337,23 @@
     @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
     .toast-title { font-size: 0.84rem; font-weight: 650; }
     .toast-desc { font-size: 0.76rem; color: var(--muted); margin-top: 0.15rem; }
-    .toast-x { border: none; background: rgba(255,255,255,0.14); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 0.75rem; flex-shrink: 0; }
+    .toast-x { border: none; background: rgba(255,255,255,0.16); color: #fff; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 0.75rem; flex-shrink: 0; }
 
     @media (max-width: 520px) { .brand span { display: none; } }
   </style>
 </head>
 <body>
-  <!-- Local SVG Liquid Glass Optical Refraction Filter -->
+  <!-- Procedural Curved-Bezel Optical Displacement Filter (populated by Canvas normal map) -->
   <svg width="0" height="0" style="position:fixed;pointer-events:none;" aria-hidden="true">
     <defs>
-      <filter id="liquid-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.007 0.009" numOctaves="1" seed="3" result="noise" />
-        <feGaussianBlur in="noise" stdDeviation="4" result="smoothNoise" />
-        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="22" xChannelSelector="R" yChannelSelector="G" />
+      <filter id="bezel-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage id="refractMapImg" result="bezelMap" preserveAspectRatio="none" />
+        <feDisplacementMap in="SourceGraphic" in2="bezelMap" scale="28" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </defs>
   </svg>
 
-  <!-- Live Marquee Colour Rows behind Glass -->
+  <!-- Live Marquee Colour Pills behind Glass -->
   <div id="marqueeStage" class="marquee-stage" aria-hidden="true"></div>
   <div id="bgGrid" class="bg-grid" aria-hidden="true"></div>
   <div id="sweepLayer" aria-hidden="true"></div>
@@ -360,7 +361,7 @@
 
   <div class="app">
     <!-- Glass Toolbar -->
-    <header class="toolbar glass">
+    <header class="toolbar liquid-glass">
       <div class="brand">
         <span class="brand-dot"></span>
         <span>ColorOS Replacer</span>
@@ -373,7 +374,7 @@
         <button id="modeRestore" onclick="setMode('RESTORE')">Rollback</button>
       </div>
 
-      <!-- GlassMenu (Tool Utilities, no duplicate presets) -->
+      <!-- GlassMenu -->
       <div class="menu-wrap">
         <button class="icon-btn" aria-label="More actions" onclick="toggleMenu(event)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
@@ -401,7 +402,7 @@
     </header>
 
     <!-- Main Builder Card -->
-    <main class="card glass">
+    <main class="card liquid-glass">
       <div class="card-glare"></div>
       <div class="card-head">
         <h1 id="cardTitle">Replace System App</h1>
@@ -508,7 +509,7 @@
     </main>
 
     <!-- GlassAccordion -->
-    <section class="acc-wrap glass" aria-label="Built-in Safety Guards">
+    <section class="acc-wrap liquid-glass" aria-label="Built-in Safety Guards">
       <div class="acc-head">
         <strong>Pre-Flash Safety Guards</strong>
         <div class="acc-nav">
@@ -522,6 +523,43 @@
   </div>
 
 <script>
+  // 0. Generate curved-bezel optical displacement map (Canvas -> SVG feImage)
+  (function initOpticalBezelMap() {
+    try {
+      const size = 256, rim = 28;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const d = img.data;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dxEdge = Math.min(x, size - 1 - x);
+          const dyEdge = Math.min(y, size - 1 - y);
+          const dist = Math.min(dxEdge, dyEdge);
+          let nx = 0, ny = 0;
+          if (dist < rim) {
+            const t = 1 - dist / rim;
+            const curve = Math.sin(t * Math.PI * 0.5);
+            nx = (x < size / 2 ? -1 : 1) * (dxEdge < rim ? (1 - dxEdge / rim) : 0) * curve;
+            ny = (y < size / 2 ? -1 : 1) * (dyEdge < rim ? (1 - dyEdge / rim) : 0) * curve;
+          }
+          const idx = (y * size + x) * 4;
+          d[idx]     = Math.round(128 + nx * 127);
+          d[idx + 1] = Math.round(128 + ny * 127);
+          d[idx + 2] = 128;
+          d[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const feImg = document.getElementById('refractMapImg');
+      if (feImg && /Chrome|Chromium|Edg/.test(navigator.userAgent)) {
+        feImg.setAttribute('href', c.toDataURL('image/png'));
+        document.querySelectorAll('.liquid-glass').forEach(el => el.classList.add('refract-ready'));
+      }
+    } catch (_) {}
+  })();
+
   // 1. Live Marquee Colour Pills behind GlassCard
   (function initMarquee() {
     const colours = ['#0a84ff', '#ff6b3d', '#30d158', '#ff375f', '#ffd60a', '#bf5af2'];
@@ -582,16 +620,16 @@
 
   function renderSelects() {
     const chkSvg = '<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>';
-    document.getElementById('selTargetPop').innerHTML = TARGET_OPTIONS.map((o, idx) => `
-      <button type="button" class="gselect-opt ${o.value === selectedTarget ? 'selected' : ''}" style="transition-delay:${idx * 25}ms" onclick="pickTarget('${o.value}')">
+    document.getElementById('selTargetPop').innerHTML = TARGET_OPTIONS.map(o => `
+      <button type="button" class="gselect-opt ${o.value === selectedTarget ? 'selected' : ''}" onclick="pickTarget('${o.value}')">
         <span>${o.label} <span class="sub-tag">· ${o.sub}</span></span>${chkSvg}
       </button>
     `).join('');
     const tObj = TARGET_OPTIONS.find(o => o.value === selectedTarget);
     document.getElementById('selTargetLabel').textContent = tObj ? `${tObj.label} (${tObj.sub})` : selectedTarget;
 
-    document.getElementById('selCompatPop').innerHTML = COMPAT_OPTIONS.map((o, idx) => `
-      <button type="button" class="gselect-opt ${o.value === selectedCompat ? 'selected' : ''}" style="transition-delay:${idx * 25}ms" onclick="pickCompat('${o.value}')">
+    document.getElementById('selCompatPop').innerHTML = COMPAT_OPTIONS.map(o => `
+      <button type="button" class="gselect-opt ${o.value === selectedCompat ? 'selected' : ''}" onclick="pickCompat('${o.value}')">
         <span>${o.label} <span class="sub-tag">· ${o.sub}</span></span>${chkSvg}
       </button>
     `).join('');
@@ -698,7 +736,7 @@
   function toast(title, desc) {
     const box = document.getElementById('toaster');
     const el = document.createElement('div');
-    el.className = 'toast glass';
+    el.className = 'toast liquid-glass';
     el.innerHTML = `<div><div class="toast-title">${title}</div><div class="toast-desc">${desc}</div></div><button class="toast-x" aria-label="Close">&times;</button>`;
     const remove = () => { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; setTimeout(() => el.remove(), 200); };
     el.querySelector('.toast-x').onclick = remove;
@@ -897,7 +935,6 @@
     }
   }
 
-  // Pointer-reactive glare on main GlassCard
   const mainCard = document.querySelector('main.card');
   if (mainCard) {
     mainCard.addEventListener('pointermove', e => {
