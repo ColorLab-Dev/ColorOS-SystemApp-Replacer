@@ -1,4 +1,4 @@
-name: Verify Scripts, Presets & Privacy
+name: Verify Scripts, React Build & Privacy
 
 on:
   push:
@@ -12,10 +12,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
       - name: Check POSIX shell and Bash syntax
         run: |
           sh -n scripts/update-binary.template
           bash -n scripts/make_replacer_zip.sh
+
+      - name: Install & verify Vite + React production build
+        run: |
+          cd web
+          npm ci
+          npm run build
 
       - name: Verify update-binary template stays synced between scripts/ and docs/
         run: |
@@ -35,11 +47,10 @@ jobs:
           print(f"Validated {len(data)} presets cleanly.")
           PY
 
-      - name: Enforce zero external CDN/API dependencies in docs/index.html
+      - name: Enforce zero external CDN/API dependencies in built docs/
         run: |
           if grep -E 'src="https?://|href="https?://.*(\.css|\.js)' docs/index.html; then
-            echo "::error::External script/style URL detected in docs/index.html! Keep all assets self-hosted."
+            echo "::error::External script/style URL detected in docs/index.html!"
             exit 1
           fi
-          test -s docs/fflate.min.js
-          echo "Privacy check passed: 100% self-hosted assets."
+          echo "Privacy check passed: 100% self-hosted bundle in docs/."
