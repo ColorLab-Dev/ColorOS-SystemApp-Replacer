@@ -29,8 +29,8 @@
 
     /* Live Marquee behind GlassCard (from GlassCard demo) */
     .marquee-stage {
-      position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px;
-      pointer-events: none; z-index: 0; opacity: 0.42; transition: opacity 400ms var(--ease);
+      position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+      pointer-events: none; z-index: 0; opacity: 0.58; transition: opacity 400ms var(--ease);
       mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%);
       -webkit-mask-image: linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%);
     }
@@ -38,7 +38,7 @@
     .marquee-row { display: flex; width: max-content; animation: glassMarquee var(--dur, 42s) linear infinite; }
     .marquee-row.rev { animation-direction: reverse; }
     .marquee-half { display: flex; gap: 14px; padding-right: 14px; }
-    .marquee-pill { width: 112px; height: 52px; border-radius: 999px; flex-shrink: 0; filter: blur(18px); }
+    .marquee-pill { width: 116px; height: 54px; border-radius: 999px; flex-shrink: 0; filter: blur(4px); }
     @keyframes glassMarquee {
       from { transform: translate3d(0, 0, 0); }
       to { transform: translate3d(-50%, 0, 0); }
@@ -72,18 +72,18 @@
 
     /* True Liquid Glass Material */
     .glass {
-      background: linear-gradient(145deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 55%, rgba(255,255,255,0.09) 100%);
-      backdrop-filter: blur(11px) saturate(220%) brightness(1.12);
-      -webkit-backdrop-filter: blur(11px) saturate(220%) brightness(1.12);
-      border: 1px solid rgba(255,255,255,0.26);
+      background: linear-gradient(145deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 48%, rgba(255,255,255,0.11) 100%);
+      backdrop-filter: blur(8px) saturate(240%) brightness(1.14);
+      -webkit-backdrop-filter: blur(8px) saturate(240%) brightness(1.14);
+      border: 1px solid rgba(255,255,255,0.34);
       box-shadow:
-        inset 0 1.5px 0 0 rgba(255,255,255,0.52),
-        inset 0 -1px 0 0 rgba(255,255,255,0.12),
-        inset 1px 0 0 0 rgba(255,255,255,0.22),
-        0 20px 44px -14px rgba(0, 0, 0, 0.65);
+        inset 0 1.5px 0 0 rgba(255,255,255,0.68),
+        inset 0 -1.5px 0 0 rgba(255,255,255,0.16),
+        inset 1.5px 0 0 0 rgba(255,255,255,0.28),
+        0 22px 48px -14px rgba(0, 0, 0, 0.68);
     }
-    @supports (backdrop-filter: url(#liquid-refract) blur(10px)) {
-      .glass { backdrop-filter: url(#liquid-refract) blur(9px) saturate(220%) brightness(1.12); }
+    @supports (backdrop-filter: url(#liquid-refract) blur(8px)) {
+      .glass { backdrop-filter: url(#liquid-refract) blur(7px) saturate(240%) brightness(1.14); }
     }
 
     /* Top Toolbar */
@@ -126,14 +126,17 @@
     .icon-btn:hover { background: rgba(255,255,255,0.18); transform: scale(1.07); }
     .icon-btn:active { transform: scale(0.92); }
     .menu-pop {
-      position: absolute; right: 0; top: 48px; width: 248px; border-radius: 20px; padding: 6px;
-      background: rgba(12, 17, 29, 0.86);
-      backdrop-filter: blur(26px) saturate(210%);
-      -webkit-backdrop-filter: blur(26px) saturate(210%);
-      border: 1px solid rgba(255,255,255,0.26);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 26px 52px -12px rgba(0,0,0,0.88);
-      opacity: 0; transform: translateY(-10px) scale(0.92); transform-origin: top right;
-      pointer-events: none; transition: opacity 180ms var(--ease), transform 240ms var(--spring); z-index: 90;
+      position: absolute; right: 0; top: 48px; width: 248px; border-radius: 22px; padding: 6px;
+      background: linear-gradient(150deg, rgba(255,255,255,0.20), rgba(14,20,36,0.42) 55%, rgba(255,255,255,0.10));
+      backdrop-filter: blur(14px) saturate(240%) brightness(1.12);
+      -webkit-backdrop-filter: blur(14px) saturate(240%) brightness(1.12);
+      border: 1px solid rgba(255,255,255,0.36);
+      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.65), inset 0 -1px 0 rgba(255,255,255,0.16), 0 26px 54px -12px rgba(0,0,0,0.78);
+      opacity: 0; transform: translateY(-12px) scale(0.88); transform-origin: top right;
+      pointer-events: none; transition: opacity 180ms var(--ease), transform 280ms var(--spring); z-index: 90;
+    }
+    @supports (backdrop-filter: url(#liquid-refract) blur(12px)) {
+      .menu-pop { backdrop-filter: url(#liquid-refract) blur(12px) saturate(240%) brightness(1.12); }
     }
     .menu-pop.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .menu-item {
@@ -199,14 +202,17 @@
     .gselect-left svg, .gselect-chev { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; transition: transform 240ms var(--spring); }
     .gselect.open .gselect-chev { transform: rotate(180deg); color: #fff; }
     .gselect-pop {
-      position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 20px; padding: 6px;
-      background: rgba(11, 16, 28, 0.88);
-      backdrop-filter: blur(28px) saturate(220%);
-      -webkit-backdrop-filter: blur(28px) saturate(220%);
-      border: 1px solid rgba(255,255,255,0.26);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), 0 26px 56px -12px rgba(0,0,0,0.88);
-      opacity: 0; transform: translateY(-10px) scale(0.95); transform-origin: top center;
-      pointer-events: none; transition: opacity 180ms var(--ease), transform 260ms var(--spring); z-index: 80;
+      position: absolute; left: 0; right: 0; top: calc(100% + 8px); border-radius: 22px; padding: 6px;
+      background: linear-gradient(155deg, rgba(255,255,255,0.22), rgba(14,20,36,0.44) 55%, rgba(255,255,255,0.10));
+      backdrop-filter: blur(14px) saturate(240%) brightness(1.12);
+      -webkit-backdrop-filter: blur(14px) saturate(240%) brightness(1.12);
+      border: 1px solid rgba(255,255,255,0.36);
+      box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.68), inset 0 -1px 0 rgba(255,255,255,0.16), 0 28px 58px -12px rgba(0,0,0,0.8);
+      opacity: 0; transform: translateY(-12px) scaleY(0.86) scaleX(0.96); transform-origin: top center;
+      pointer-events: none; transition: opacity 180ms var(--ease), transform 300ms var(--spring); z-index: 80;
+    }
+    @supports (backdrop-filter: url(#liquid-refract) blur(12px)) {
+      .gselect-pop { backdrop-filter: url(#liquid-refract) blur(12px) saturate(240%) brightness(1.12); }
     }
     .gselect.open .gselect-pop { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .gselect-opt {
@@ -217,8 +223,8 @@
       transition: background 140ms var(--ease), opacity 200ms var(--ease), transform 220ms var(--spring);
     }
     .gselect.open .gselect-opt { opacity: 1; transform: translateY(0); }
-    .gselect-opt:hover { background: rgba(255,255,255,0.12); }
-    .gselect-opt.selected { background: rgba(10, 108, 255, 0.24); color: #fff; font-weight: 600; }
+    .gselect-opt:hover { background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.09)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); transform: scale(1.01); }
+    .gselect-opt.selected { background: linear-gradient(180deg, rgba(10,108,255,0.42), rgba(10,108,255,0.22)); border: 1px solid rgba(90,169,255,0.45); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); color: #fff; font-weight: 600; }
     .gselect-opt .sub-tag { font-size: 0.74rem; color: var(--muted); font-weight: 400; }
     .gselect-opt .chk { width: 15px; height: 15px; color: var(--blue-light); opacity: 0; flex-shrink: 0; }
     .gselect-opt.selected .chk { opacity: 1; }
@@ -314,8 +320,8 @@
     .acc-nav button:hover { background: rgba(255,255,255,0.18); transform: scale(1.06); }
     .acc-nav button:active { transform: scale(0.92); }
     .acc-list { display: flex; flex-direction: column; gap: 0.5rem; }
-    .acc-item { border-radius: 16px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); overflow: hidden; transition: all 260ms var(--ease); }
-    .acc-item.open { background: rgba(255,255,255,0.11); border-color: rgba(255,255,255,0.28); }
+    .acc-item { border-radius: 18px; border: 1px solid rgba(255,255,255,0.22); background: linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35); overflow: hidden; transition: all 280ms var(--spring); }
+    .acc-item.open { background: linear-gradient(145deg, rgba(255,255,255,0.20), rgba(255,255,255,0.07)); border-color: rgba(255,255,255,0.42); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.6), 0 12px 28px -10px rgba(0,0,0,0.5); }
     .acc-trigger { width: 100%; border: none; background: transparent; color: #fff; padding: 0.72rem 0.95rem; display: flex; align-items: center; justify-content: space-between; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
     .acc-body { max-height: 0; opacity: 0; padding: 0 0.95rem; font-size: 0.82rem; color: var(--muted); line-height: 1.5; transition: all 260ms var(--ease); }
     .acc-item.open .acc-body { max-height: 120px; opacity: 1; padding: 0 0.95rem 0.8rem; }
@@ -340,9 +346,9 @@
   <svg width="0" height="0" style="position:fixed;pointer-events:none;" aria-hidden="true">
     <defs>
       <filter id="liquid-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="noise" />
-        <feGaussianBlur in="noise" stdDeviation="2.5" result="smoothNoise" />
-        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.007 0.009" numOctaves="1" seed="3" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="4" result="smoothNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="22" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </defs>
   </svg>
