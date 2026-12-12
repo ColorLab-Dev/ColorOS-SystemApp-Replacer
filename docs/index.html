@@ -136,7 +136,7 @@
 
     .app { position: relative; z-index: 2; max-width: 680px; margin: 0 auto; padding: 1.25rem 1rem 4.5rem; }
 
-    /* Non-nesting Liquid Glass container: blur lives on sibling .liquid-bg so popups blur properly! */
+    /* Non-nesting Liquid Glass container: blur lives on sibling .liquid-bg so popups blur properly */
     .liquid { position: relative; box-shadow: var(--glass-outer-shadow); }
     .liquid-bg {
       position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
@@ -203,7 +203,7 @@
     .icon-btn:hover { background: var(--well-hover); transform: scale(1.08); }
     .icon-btn:active { transform: scale(0.90); }
 
-    /* Floating GlassMenu (High-contrast frosted blur, never blocked by parent) */
+    /* Floating GlassMenu */
     .menu-wrap { position: relative; }
     .menu-pop {
       position: absolute; right: 0; top: 48px; width: 256px; border-radius: 22px; padding: 6px;
