@@ -26,49 +26,69 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; min-height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
 
-    /* Ambient refractive depth behind glass */
+    /* Ambient refractive depth behind glass (drifting mesh so refraction is visible) */
     .ambient { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-    .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.32; }
-    .orb.a { width: 420px; height: 420px; background: #0a6cff; top: -120px; left: -80px; }
-    .orb.b { width: 360px; height: 360px; background: #4f46e5; bottom: -100px; right: -80px; opacity: 0.24; }
-    .orb.c { width: 260px; height: 260px; background: #0ea5e9; top: 45%; left: 55%; opacity: 0.16; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(72px); animation: floatOrb 16s ease-in-out infinite alternate; }
+    .orb.a { width: 460px; height: 460px; background: radial-gradient(circle, #38bdf8, #0a6cff 60%, transparent); top: -110px; left: -60px; opacity: 0.55; }
+    .orb.b { width: 440px; height: 440px; background: radial-gradient(circle, #818cf8, #4f46e5 60%, transparent); bottom: -110px; right: -60px; opacity: 0.48; animation-delay: -6s; }
+    .orb.c { width: 320px; height: 320px; background: radial-gradient(circle, #60a5fa, #0284c7 60%, transparent); top: 38%; left: 52%; opacity: 0.34; animation-delay: -11s; }
+    @keyframes floatOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(36px, -28px, 0) scale(1.12); }
+    }
 
-    /* Fading fine grid (from Liquid Glass demo) */
+    /* Crisp fading fine grid so glass refraction visibly bends lines */
     .bg-grid {
       position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
       display: grid; grid-template-columns: repeat(15, 44px);
       pointer-events: none; z-index: 0;
     }
     .bg-grid span { position: relative; width: 44px; height: 44px; }
-    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.12); }
-    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.12); }
+    .bg-grid span::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: rgba(255,255,255,0.20); }
+    .bg-grid span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: rgba(255,255,255,0.20); }
 
     /* Blue sweep wave on GlassActionButton success */
-    #sweepLayer {
-      position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden;
-    }
+    #sweepLayer { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
     .sweep-ring {
       position: absolute; border-radius: 50%; transform: translate(-50%, -50%) scale(0);
       background: radial-gradient(circle, transparent 42%, var(--blue-pale) 54%, var(--blue-light) 64%, var(--blue) 74%, var(--blue-deep) 84%, transparent 95%);
-      opacity: 0.85;
-      animation: sweepExpand 920ms var(--ease) forwards;
+      opacity: 0.9; animation: sweepExpand 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
     }
     @keyframes sweepExpand {
-      0% { transform: translate(-50%, -50%) scale(0); opacity: 0.9; }
+      0% { transform: translate(-50%, -50%) scale(0); opacity: 0.92; }
       70% { opacity: 0.55; }
       100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
     }
 
     .app { position: relative; z-index: 2; max-width: 660px; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
 
-    /* Liquid Glass Material */
+    /* True Liquid Glass Material: lower blur + high saturation + optical rim + SVG refraction */
     .glass {
-      background: linear-gradient(155deg, rgba(255,255,255,0.10), rgba(255,255,255,0.035));
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid var(--glass-border);
-      box-shadow: inset 0 1px 0 0 var(--glass-highlight), 0 18px 40px -16px rgba(0, 0, 0, 0.65);
+      background: linear-gradient(145deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 55%, rgba(255,255,255,0.09) 100%);
+      backdrop-filter: blur(11px) saturate(220%) brightness(1.12);
+      -webkit-backdrop-filter: blur(11px) saturate(220%) brightness(1.12);
+      border: 1px solid rgba(255,255,255,0.26);
+      box-shadow:
+        inset 0 1.5px 0 0 rgba(255,255,255,0.52),
+        inset 0 -1px 0 0 rgba(255,255,255,0.12),
+        inset 1px 0 0 0 rgba(255,255,255,0.22),
+        0 20px 44px -14px rgba(0, 0, 0, 0.65);
     }
+    @supports (backdrop-filter: url(#liquid-refract) blur(10px)) {
+      .glass {
+        backdrop-filter: url(#liquid-refract) blur(9px) saturate(220%) brightness(1.12);
+      }
+    }
+
+    /* Springy reactive physics */
+    .glass-action, .btn-group button, .icon-btn, .menu-item, .acc-nav button, .acc-trigger, .check-box, .dropzone {
+      transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .icon-btn:hover { transform: scale(1.08); background: rgba(255,255,255,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.5); }
+    .icon-btn:active { transform: scale(0.91); }
+    .btn-group button:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.09); }
+    .glass-action:hover { transform: translateY(-2px) scale(1.01); }
+    .glass-action:active { transform: translateY(0) scale(0.97); }
 
     /* Top Toolbar (GlassButtonGroup + GlassMenu) */
     .toolbar {
@@ -125,7 +145,7 @@
     .card, .acc-wrap { position: relative; z-index: 1; overflow: hidden; }
     .card::before {
       content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
-      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.11), transparent 65%);
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.22), rgba(90,169,255,0.08) 35%, transparent 68%);
       opacity: 0; transition: opacity 250ms var(--ease);
     }
     .card:hover::before { opacity: 1; }
@@ -271,6 +291,16 @@
   </style>
 </head>
 <body>
+  <!-- Local SVG Liquid Glass Optical Refraction Filter -->
+  <svg width="0" height="0" style="position:fixed;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="liquid-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2.5" result="smoothNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="14" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <div class="ambient"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div></div>
   <div id="bgGrid" class="bg-grid" aria-hidden="true"></div>
   <div id="sweepLayer" aria-hidden="true"></div>
