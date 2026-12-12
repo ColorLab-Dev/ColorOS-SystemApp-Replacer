@@ -72,6 +72,7 @@
 
     /* Top Toolbar (GlassButtonGroup + GlassMenu) */
     .toolbar {
+      position: relative; z-index: 50;
       display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
       height: 52px; padding: 0 0.5rem; margin-bottom: 1.25rem; border-radius: 999px;
     }
@@ -102,9 +103,14 @@
     .icon-btn:hover { background: rgba(255,255,255,0.13); transform: scale(1.04); }
     .icon-btn:active { transform: scale(0.95); }
     .menu-pop {
-      position: absolute; right: 0; top: 46px; width: 230px; border-radius: 18px; padding: 6px;
-      opacity: 0; transform: translateY(-8px) scale(0.95); pointer-events: none;
-      transition: all 220ms var(--ease); z-index: 40;
+      position: absolute; right: 0; top: 48px; width: 240px; border-radius: 18px; padding: 6px;
+      background: rgba(14, 20, 34, 0.88);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 24px 48px -12px rgba(0, 0, 0, 0.85);
+      opacity: 0; transform: translateY(-10px) scale(0.94); transform-origin: top right;
+      pointer-events: none; transition: opacity 200ms var(--ease), transform 240ms var(--ease); z-index: 60;
     }
     .menu-pop.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
     .menu-item {
@@ -114,6 +120,20 @@
     }
     .menu-item:hover { background: rgba(255,255,255,0.11); }
     .menu-sep { height: 1px; background: rgba(255,255,255,0.12); margin: 4px 6px; }
+
+
+    .card, .acc-wrap { position: relative; z-index: 1; overflow: hidden; }
+    .card::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.11), transparent 65%);
+      opacity: 0; transition: opacity 250ms var(--ease);
+    }
+    .card:hover::before { opacity: 1; }
+    .btn-group button:active, .menu-item:active, .acc-nav button:active, .acc-trigger:active { transform: scale(0.96); }
+    .menu-item { transition: background 150ms var(--ease), transform 140ms var(--ease); }
+    .input-shell { transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease), background 180ms var(--ease); }
+    .input-shell:hover { border-color: rgba(255,255,255,0.28); background: rgba(14, 20, 34, 0.65); }
+    .dropzone:active { transform: scale(0.99); }
 
     /* Main Glass Card */
     .card { border-radius: 26px; padding: 1.4rem; margin-bottom: 1.15rem; }
@@ -487,7 +507,21 @@
     document.getElementById('chkWipeData').checked = true;
     document.getElementById('fPkg').style.display = 'block';
     document.getElementById('pkgName').value = pkg;
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
     toast('Preset loaded', `${dir} (${apk})`);
   }
 
@@ -498,7 +532,21 @@
     document.getElementById('replaceFields').style.display = mode === 'REPLACE' ? 'block' : 'none';
     document.getElementById('cardTitle').textContent = mode === 'REPLACE' ? 'Replace System App' : 'Build Rollback ZIP';
     resetButtonVisual();
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
   }
 
   function onPresetChange() {
@@ -508,7 +556,21 @@
     if (!document.getElementById('chkAutoApk').checked) {
       document.getElementById('targetApk').value = opt.getAttribute('data-apk') || 'AUTO';
     }
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
   }
 
   function toggleAutoApk() {
@@ -517,14 +579,42 @@
     inp.disabled = auto;
     inp.value = auto ? 'AUTO' : (document.getElementById('targetSelect').selectedOptions[0].getAttribute('data-apk') || '');
     clearErr('fApkName');
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
   }
 
   function toggleWipeData() {
     const on = document.getElementById('chkWipeData').checked;
     document.getElementById('fPkg').style.display = on ? 'block' : 'none';
     if (!on) document.getElementById('pkgName').value = '';
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
   }
 
   function getResolvedDir() {
@@ -574,7 +664,21 @@
       showErr('fFile', 'Invalid APK: ' + e.message);
       toast('Invalid APK', e.message);
     }
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
   }
 
   function updateSummary() {
@@ -611,7 +715,21 @@
     document.getElementById('targetApk').value = 'LatinImeGoogle.apk';
     ['fCustom', 'fApkName', 'fPkg', 'fFile'].forEach(clearErr);
     resetButtonVisual();
-    updateSummary();
+  
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
+
+  updateSummary();
     toast('Reset', 'Form cleared and ready.');
   }
 
@@ -678,6 +796,20 @@
       toast('Build Failed', err.message);
     }
   }
+
+
+  // Pointer-reactive specular highlight on glass card + Escape to close menu
+  const mainCard = document.querySelector('main.card');
+  if (mainCard) {
+    mainCard.addEventListener('pointermove', (e) => {
+      const r = mainCard.getBoundingClientRect();
+      mainCard.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      mainCard.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('glassMenu').classList.remove('open');
+  });
 
   updateSummary();
 </script>
