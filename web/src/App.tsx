@@ -65,7 +65,7 @@ export default function App() {
 
   const [replaceApk, setReplaceApk] = useState<InspectedApk | null>(null)
   const [stockApk, setStockApk] = useState<InspectedApk | null>(null)
-  const [importedZipInfo, setImportedZipInfo] = useState<{ name: string; dir: string; destDir: string; guard: string } | null>(null)
+  const [importedZipInfo, setImportedZipInfo] = useState<{ name: string; origDir: string; currentDir: string; currentPkg: string; guard: string } | null>(null)
 
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [shakeKey, setShakeKey] = useState(0)
@@ -115,12 +115,16 @@ export default function App() {
     setBuildStatus('idle')
     setLastBuiltZip(null)
     setErrors({})
+    if (next === 'RESTORE') {
+      setAutoApk(true)
+      setTargetApk('AUTO')
+    }
   }
 
   const handleTargetChange = (val: string) => {
     setSelectedTarget(val)
     const obj = presets.find(p => p.value === val)
-    if (!renameTarget) {
+    if (mode === 'REPLACE' && !renameTarget) {
       if (val === 'custom') {
         setAutoApk(true)
         setTargetApk('AUTO')
@@ -128,14 +132,18 @@ export default function App() {
         setAutoApk(false)
         setTargetApk(obj?.apk || 'AUTO')
       }
+    } else if (mode === 'RESTORE') {
+      setAutoApk(true)
+      setTargetApk('AUTO')
     }
-    if (wipeData) setPkgName(obj?.pkg || '')
+    if (wipeData && mode !== 'RESTORE') setPkgName(obj?.pkg || '')
     setErrors(e => ({ ...e, customDir: '', targetApk: '' }))
   }
 
   const handleRenameToggle = (checked: boolean) => {
     setRenameTarget(checked)
     setErrors(e => ({ ...e, destDir: '', targetApk: '' }))
+    if (mode === 'RESTORE') return
     if (checked) {
       const folder = destDir.trim().split('/').filter(Boolean).pop()
       setAutoApk(false)
@@ -151,8 +159,10 @@ export default function App() {
 
   const handleDestDirChange = (val: string) => {
     setDestDir(val)
-    const folder = val.trim().split('/').filter(Boolean).pop()
-    if (!autoApk) setTargetApk(folder ? `${folder}.apk` : '')
+    if (mode === 'REPLACE' && !autoApk) {
+      const folder = val.trim().split('/').filter(Boolean).pop()
+      setTargetApk(folder ? `${folder}.apk` : '')
+    }
     setErrors(x => ({ ...x, destDir: '', targetApk: '' }))
   }
 
@@ -160,7 +170,7 @@ export default function App() {
     setAutoApk(checked)
     if (checked) {
       setTargetApk('AUTO')
-    } else if (renameTarget) {
+    } else if (mode === 'REPLACE' && renameTarget) {
       const folder = destDir.trim().split('/').filter(Boolean).pop()
       setTargetApk(folder ? `${folder}.apk` : '')
     } else {
@@ -171,7 +181,13 @@ export default function App() {
 
   const handleWipeToggle = (checked: boolean) => {
     setWipeData(checked)
-    if (checked && !pkgName && currentPreset?.pkg) setPkgName(currentPreset.pkg)
+    if (checked && !pkgName) {
+      if (mode === 'RESTORE') {
+        setPkgName(importedZipInfo?.currentPkg || '')
+      } else if (currentPreset?.pkg) {
+        setPkgName(currentPreset.pkg)
+      }
+    }
     if (!checked) setPkgName('')
   }
 
@@ -211,6 +227,9 @@ export default function App() {
     if (!file) return
     try {
       const meta = await importReplacerZip(file)
+      const wasRenamed = Boolean(meta.dest_dir && meta.dest_dir !== meta.target_dir)
+      const currentOnPhone = wasRenamed ? meta.dest_dir : meta.target_dir
+
       const preset = presets.find(p => p.value === meta.target_dir)
       if (preset) {
         setSelectedTarget(preset.value)
@@ -218,24 +237,40 @@ export default function App() {
         setSelectedTarget('custom')
         setCustomDir(meta.target_dir)
       }
-      if (meta.dest_dir && meta.dest_dir !== meta.target_dir) {
+
+      if (wasRenamed) {
         setRenameTarget(true)
         setDestDir(meta.dest_dir)
+        setAutoApk(true)
+        setTargetApk('AUTO')
       } else {
         setRenameTarget(false)
         setDestDir('')
+        setAutoApk(meta.target_apk === 'AUTO' || !meta.target_apk)
+        setTargetApk(meta.target_apk || 'AUTO')
       }
-      setAutoApk(meta.target_apk === 'AUTO')
-      setTargetApk(meta.target_apk || 'AUTO')
-      if (meta.pkg_name) {
-        setWipeData(true)
-        setPkgName(meta.pkg_name)
-      }
+
+      setWipeData(false)
+      setPkgName('')
+
       if (meta.compat_mode === 'CPH2015_STRICT' || meta.compat_mode === 'COLOROS_MULTI_OS') {
         setCompatMode(meta.compat_mode)
       }
-      setImportedZipInfo({ name: file.name, dir: meta.target_dir, destDir: meta.dest_dir, guard: meta.compat_mode })
-      pushToast('ZIP Imported', `Configured rollback for ${meta.target_dir}`)
+
+      setImportedZipInfo({
+        name: file.name,
+        origDir: meta.target_dir,
+        currentDir: currentOnPhone,
+        currentPkg: meta.new_pkg_name || '',
+        guard: meta.compat_mode
+      })
+
+      pushToast(
+        'ZIP Imported',
+        wasRenamed
+          ? `Will remove current ${currentOnPhone} and restore ${meta.target_dir}`
+          : `Configured rollback to restore ${meta.target_dir}`
+      )
     } catch (err: any) {
       setImportedZipInfo(null)
       pushToast('Import Failed', err.message)
@@ -247,8 +282,8 @@ export default function App() {
     setCustomDir('')
     setRenameTarget(false)
     setDestDir('')
-    setAutoApk(false)
-    setTargetApk('LatinImeGoogle.apk')
+    setAutoApk(mode === 'RESTORE')
+    setTargetApk(mode === 'RESTORE' ? 'AUTO' : 'LatinImeGoogle.apk')
     setRegisterColorOs(true)
     setNewPkgName('')
     setWipeData(false)
@@ -294,7 +329,7 @@ export default function App() {
     }
     if (renameTarget) {
       if ((!destDir.trim().startsWith('app/') && !destDir.trim().startsWith('priv-app/')) || !isSafeToken(destDir.trim())) {
-        nextErrs.destDir = 'New folder path must start with app/ or priv-app/ (e.g. app/NewFolderName).'
+        nextErrs.destDir = 'Folder path must start with app/ or priv-app/ (e.g. app/CurrentFolderName).'
       }
     }
     if (mode !== 'DEBLOAT' && !isSafeToken(apkVal)) {
@@ -350,7 +385,7 @@ export default function App() {
         dir: resolvedDir,
         destDir: resolvedDestDir,
         targetApk: 'AUTO',
-        pkgName: wipeData ? pkgName.trim() : '',
+        pkgName: '',
         compatMode,
         mode: 'RESTORE',
         dryRun: false
@@ -408,10 +443,11 @@ export default function App() {
   const installApkPreview = targetApk.trim() === 'AUTO' && resolvedDestDir
     ? `${resolvedDestDir.split('/').pop()}.apk`
     : targetApk.trim() || 'AUTO'
+  const currentRemoveDir = resolvedDestDir || resolvedDir || '<not set>'
   const summaryText = mode === 'REPLACE'
     ? `MODE   : ${modeLabel}\nREMOVE : /system/${resolvedDir || '<not set>'}\nINSTALL: /system/${effectiveInstallDir || '<not set>'}/${installApkPreview}\nCOLOROS: ${registerColorOs && newPkgName.trim() ? `Register ${newPkgName.trim()} in pl.fs (XOR 0x9E) + system_app_name` : 'Skip pl.fs edit'}\nBACKUP : Auto-saved to /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/\nGUARD  : ${compatMode}`
     : mode === 'RESTORE'
-      ? `MODE   : ${modeLabel}\nRESTORE: /system/${resolvedDir || '<not set>'}${resolvedDestDir ? ` (remove ${resolvedDestDir})` : ''}\nSOURCE : ${stockApk ? `Bundled Stock APK (${stockApk.name})` : `/sdcard/Download/sysapp_backup/STOCK_ORIGINAL/${(resolvedDir || '').split('/').pop()}`}\nGUARD  : ${compatMode}`
+      ? `MODE   : ${modeLabel}\nREMOVE : /system/${currentRemoveDir} (current on phone)\nRESTORE: /system/${resolvedDir || '<not set>'} (original before replacement)\nSOURCE : ${stockApk ? `Bundled Stock APK (${stockApk.name})` : `/sdcard/Download/sysapp_backup/STOCK_ORIGINAL/${(resolvedDir || '').split('/').pop()}`}\nGUARD  : ${compatMode}`
       : `MODE   : ${modeLabel} (Backup to STOCK_ORIGINAL + Remove)\nTARGET : /system/${resolvedDir || '<not set>'}\nGUARD  : ${compatMode}`
 
   const adbCommand = lastBuiltZip ? `adb push "${lastBuiltZip}" /sdcard/Download/ && adb reboot recovery` : ''
@@ -475,7 +511,7 @@ export default function App() {
               </h1>
               <p>
                 {mode === 'REPLACE' && <>Auto-backups replaced app to Download, registers package in ColorOS <code>pl.fs</code> (XOR 0x9E) &amp; <code>system_app_name</code>.</>}
-                {mode === 'RESTORE' && <>Restores automatically from <code>STOCK_ORIGINAL</code> backup on /sdcard (or an optional bundled stock APK).</>}
+                {mode === 'RESTORE' && <>Removes the current replacement folder and restores the original app from <code>STOCK_ORIGINAL</code> (or an optional bundled stock APK).</>}
                 {mode === 'DEBLOAT' && <>Backs up the untouched stock app to <code>STOCK_ORIGINAL</code> before removing it.</>}
               </p>
             </div>
@@ -492,14 +528,14 @@ export default function App() {
                 onDrop={e => { e.preventDefault(); handleImportReplaceZip(e.dataTransfer.files[0]) }}
               >
                 <div className="lg-drop-title">{importedZipInfo ? `Imported: ${importedZipInfo.name}` : 'Drop your Replace_*.zip or Debloat_*.zip here to auto-fill'}</div>
-                <div className="lg-drop-sub">Reads meta.json / update-binary locally — or pick target manually below</div>
+                <div className="lg-drop-sub">Reads meta.json / update-binary locally — fills current folder to remove &amp; original backup to restore</div>
               </div>
               <input ref={importZipRef} type="file" accept=".zip,application/zip" style={{ display: 'none' }} onChange={e => handleImportReplaceZip(e.target.files?.[0])} />
               {importedZipInfo && (
                 <div className="lg-apk-pill">
                   <div className="lg-meta-row">
-                    <span>Restore: <strong>{importedZipInfo.dir}</strong></span>
-                    {importedZipInfo.destDir && <span>Clean renamed: <strong>{importedZipInfo.destDir}</strong></span>}
+                    <span>Current on phone (remove): <strong>{importedZipInfo.currentDir}</strong></span>
+                    <span>Original backup (restore): <strong>{importedZipInfo.origDir}</strong></span>
                     <span>Guard: <strong>{importedZipInfo.guard}</strong></span>
                   </div>
                 </div>
@@ -507,8 +543,19 @@ export default function App() {
             </div>
           )}
 
+          {mode === 'RESTORE' && renameTarget && (
+            <div key={`dd-top-${shakeKey}`} className={`lg-field ${errors.destDir ? 'shake' : ''}`}>
+              <label className="lg-label" htmlFor="destDir">Current Folder on Phone Now (After Replacement — Will Be Removed)</label>
+              <div className="lg-input-shell">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14" /></svg>
+                <input id="destDir" value={destDir} placeholder="app/CurrentInstalledFolder" onChange={e => handleDestDirChange(e.target.value)} />
+              </div>
+              {errors.destDir && <div className="lg-err-pill">{errors.destDir}</div>}
+            </div>
+          )}
+
           <GlassSelect
-            label={mode === 'RESTORE' ? 'Original System App Folder to Restore' : 'Existing System App Folder to Replace'}
+            label={mode === 'RESTORE' ? 'Original Folder to Restore (Before Replacement — From Backup)' : 'Existing System App Folder to Replace'}
             icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>}
             value={selectedTarget}
             options={presets.map(p => ({ value: p.value, label: p.label, sub: p.sub }))}
@@ -523,34 +570,37 @@ export default function App() {
 
           {selectedTarget === 'custom' && (
             <div key={`cd-${shakeKey}`} className={`lg-field ${errors.customDir ? 'shake' : ''}`}>
-              <label className="lg-label" htmlFor="customDir">Existing Folder Path</label>
+              <label className="lg-label" htmlFor="customDir">
+                {mode === 'RESTORE' ? 'Original Backup Folder Path (Before Replacement)' : 'Existing Folder Path'}
+              </label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
-                <input id="customDir" value={customDir} placeholder="app/ExistingFolder or priv-app/ExistingFolder" onChange={e => { setCustomDir(e.target.value); setErrors(x => ({ ...x, customDir: '' })) }} />
+                <input id="customDir" value={customDir} placeholder={mode === 'RESTORE' ? 'app/OriginalBackupFolder' : 'app/ExistingFolder or priv-app/ExistingFolder'} onChange={e => { setCustomDir(e.target.value); setErrors(x => ({ ...x, customDir: '' })) }} />
               </div>
               {errors.customDir && <div className="lg-err-pill">{errors.customDir}</div>}
             </div>
           )}
 
           <div className="lg-check-row">
-            {mode !== 'DEBLOAT' && (
+            {mode === 'REPLACE' && (
               <GlassCheckbox label="Rename folder & APK" checked={renameTarget} onChange={handleRenameToggle} />
             )}
-            {mode !== 'DEBLOAT' && !renameTarget && (
+            {mode === 'RESTORE' && (
+              <GlassCheckbox label="Remove renamed current folder" checked={renameTarget} onChange={handleRenameToggle} />
+            )}
+            {mode === 'REPLACE' && !renameTarget && (
               <GlassCheckbox label="Auto-detect existing APK" checked={autoApk} onChange={handleAutoApkToggle} />
             )}
             {mode === 'REPLACE' && (
               <GlassCheckbox label="Register in ColorOS pl.fs" checked={registerColorOs} onChange={setRegisterColorOs} />
             )}
-            <GlassCheckbox label="Wipe old /data/data" checked={wipeData} shape="circle" onChange={handleWipeToggle} />
+            <GlassCheckbox label={mode === 'RESTORE' ? 'Wipe replacement /data/data' : 'Wipe old /data/data'} checked={wipeData} shape="circle" onChange={handleWipeToggle} />
             <GlassCheckbox label="Dry-Run (test only)" checked={dryRun} onChange={setDryRun} />
           </div>
 
-          {mode !== 'DEBLOAT' && renameTarget && (
+          {mode === 'REPLACE' && renameTarget && (
             <div key={`dd-${shakeKey}`} className={`lg-field ${errors.destDir ? 'shake' : ''}`}>
-              <label className="lg-label" htmlFor="destDir">
-                {mode === 'REPLACE' ? 'New Folder Path (Installs Here & Removes Old Folder)' : 'Renamed Folder to Clean Up During Rollback'}
-              </label>
+              <label className="lg-label" htmlFor="destDir">New Folder Path (Installs Here &amp; Removes Old Folder)</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
                 <input id="destDir" value={destDir} placeholder="app/NewFolderName" onChange={e => handleDestDirChange(e.target.value)} />
@@ -559,7 +609,7 @@ export default function App() {
             </div>
           )}
 
-          {mode !== 'DEBLOAT' && (
+          {mode === 'REPLACE' && (
             <div key={`apk-${shakeKey}`} className={`lg-field ${errors.targetApk ? 'shake' : ''}`}>
               <label className="lg-label" htmlFor="targetApk">Installed APK Filename</label>
               <div className="lg-input-shell">
@@ -616,10 +666,12 @@ export default function App() {
 
           {wipeData && (
             <div key={`pkg-${shakeKey}`} className={`lg-field ${errors.pkgName ? 'shake' : ''}`}>
-              <label className="lg-label" htmlFor="pkgName">Old Package Name to Wipe (/data/data)</label>
+              <label className="lg-label" htmlFor="pkgName">
+                {mode === 'RESTORE' ? 'Replacement Package Name to Wipe (/data/data)' : 'Old Package Name to Wipe (/data/data)'}
+              </label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14" /></svg>
-                <input id="pkgName" value={pkgName} placeholder="com.example.oldapp" onChange={e => { setPkgName(e.target.value); setErrors(x => ({ ...x, pkgName: '' })) }} />
+                <input id="pkgName" value={pkgName} placeholder={mode === 'RESTORE' ? 'com.example.replacementapp' : 'com.example.oldapp'} onChange={e => { setPkgName(e.target.value); setErrors(x => ({ ...x, pkgName: '' })) }} />
               </div>
               {errors.pkgName && <div className="lg-err-pill">{errors.pkgName}</div>}
             </div>
@@ -650,6 +702,17 @@ export default function App() {
                 </div>
               )}
               {errors.stockApk && <div className="lg-err-pill">{errors.stockApk}</div>}
+            </div>
+          )}
+
+          {mode === 'RESTORE' && stockApk && (
+            <div key={`apk-restore-${shakeKey}`} className={`lg-field ${errors.targetApk ? 'shake' : ''}`}>
+              <label className="lg-label" htmlFor="targetApk">Restored APK Filename (for Bundled Stock APK)</label>
+              <div className="lg-input-shell">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                <input id="targetApk" value={targetApk} placeholder="AUTO" onChange={e => { setTargetApk(e.target.value); setErrors(x => ({ ...x, targetApk: '' })) }} />
+              </div>
+              {errors.targetApk && <div className="lg-err-pill">{errors.targetApk}</div>}
             </div>
           )}
 

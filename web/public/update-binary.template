@@ -283,6 +283,30 @@ mkdir -p /tmp/sysapp_work
 # ==============================================================================
 if [ "$ACTION_MODE" = "RESTORE" ]; then
   BASE_BK="/data/media/0/Download/sysapp_backup"
+  if [ ! -d "$BASE_BK/STOCK_ORIGINAL/$APP_FOLDER_NAME" ] && [ -d "$BASE_BK/STOCK_ORIGINAL" ]; then
+    for _mf in "$BASE_BK/STOCK_ORIGINAL"/*.meta; do
+      [ -f "$_mf" ] || continue
+      _mdest=$(grep '^DEST_DIR=' "$_mf" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r')
+      if [ "$_mdest" = "$TARGET_DIR" ]; then
+        _morig=$(grep '^TARGET_DIR=' "$_mf" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r')
+        case "$_morig" in
+          app/*|priv-app/*)
+            case "$_morig" in
+              *..*) ;;
+              *)
+                ui_print "- Matched current folder ($TARGET_DIR) -> original backup ($_morig)"
+                DEST_DIR="$TARGET_DIR"
+                TARGET_DIR="$_morig"
+                FULL_TARGET="$SYS/$TARGET_DIR"
+                APP_FOLDER_NAME=$(basename "$TARGET_DIR")
+                break
+                ;;
+            esac
+            ;;
+        esac
+      fi
+    done
+  fi
   META_FILE="$BASE_BK/STOCK_ORIGINAL/${APP_FOLDER_NAME}.meta"
   CLEANUP_DEST_DIR="$DEST_DIR"
   if [ -z "$CLEANUP_DEST_DIR" ] && [ -f "$META_FILE" ]; then
