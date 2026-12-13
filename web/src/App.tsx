@@ -20,11 +20,11 @@ import {
 } from './lib/zipBuilder'
 
 const FALLBACK_PRESETS: PresetItem[] = [
-  { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard (Gboard)', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin', risk: 'safe', note: 'Ideal for replacing stock keyboard with HeliBoard or FUTO Keyboard.' },
+  { value: 'custom', label: 'Custom Folder…', sub: 'Any app/ or priv-app/', apk: 'AUTO', pkg: '', risk: 'caution', note: 'Verify exact path via adb shell ls /system/app.' },
+  { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard (Gboard)', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin', risk: 'safe', note: 'Safe to replace with any signed keyboard APK.' },
   { value: 'app/OppoBrowser', label: 'app/OppoBrowser', sub: 'ColorOS Browser', apk: 'OppoBrowser.apk', pkg: 'com.heytap.browser', risk: 'safe', note: 'Safe to replace or debloat.' },
   { value: 'app/Calculator2', label: 'app/Calculator2', sub: 'ColorOS Calculator', apk: 'Calculator2.apk', pkg: 'com.coloros.calculator', risk: 'safe', note: 'Standalone utility app.' },
-  { value: 'priv-app/OppoMusic', label: 'priv-app/OppoMusic', sub: 'ColorOS Music', apk: 'OppoMusic.apk', pkg: 'com.oppo.music', risk: 'caution', note: 'Lives in priv-app/. Keep a Rollback ZIP ready.' },
-  { value: 'custom', label: 'Custom Folder…', sub: 'Any app/ or priv-app/', apk: 'AUTO', pkg: '', risk: 'caution', note: 'Verify exact path via adb shell ls /system/app.' }
+  { value: 'priv-app/OppoMusic', label: 'priv-app/OppoMusic', sub: 'ColorOS Music', apk: 'OppoMusic.apk', pkg: 'com.oppo.music', risk: 'caution', note: 'Lives in priv-app/. Keep a Rollback ZIP ready.' }
 ]
 
 const COMPAT_OPTIONS = [
@@ -54,8 +54,8 @@ export default function App() {
   const [customDir, setCustomDir] = useState('')
   const [renameTarget, setRenameTarget] = useState(false)
   const [destDir, setDestDir] = useState('')
-  const [autoApk, setAutoApk] = useState(true)
-  const [targetApk, setTargetApk] = useState('AUTO')
+  const [autoApk, setAutoApk] = useState(false)
+  const [targetApk, setTargetApk] = useState('LatinImeGoogle.apk')
   const [registerColorOs, setRegisterColorOs] = useState(true)
   const [newPkgName, setNewPkgName] = useState('')
   const [wipeData, setWipeData] = useState(false)
@@ -91,7 +91,13 @@ export default function App() {
   useEffect(() => {
     fetch('./presets.json')
       .then(r => (r.ok ? r.json() : null))
-      .then(list => { if (Array.isArray(list) && list.length) setPresets(list) })
+      .then((list: PresetItem[] | null) => {
+        if (Array.isArray(list) && list.length) {
+          const customItems = list.filter(item => item.value === 'custom')
+          const otherItems = list.filter(item => item.value !== 'custom')
+          setPresets([...customItems, ...otherItems])
+        }
+      })
       .catch(() => {})
   }, [])
 
@@ -114,14 +120,52 @@ export default function App() {
   const handleTargetChange = (val: string) => {
     setSelectedTarget(val)
     const obj = presets.find(p => p.value === val)
-    if (!autoApk && obj) setTargetApk(obj.apk || 'AUTO')
-    if (wipeData && obj?.pkg) setPkgName(obj.pkg)
-    setErrors(e => ({ ...e, customDir: '' }))
+    if (!renameTarget) {
+      if (val === 'custom') {
+        setAutoApk(true)
+        setTargetApk('AUTO')
+      } else {
+        setAutoApk(false)
+        setTargetApk(obj?.apk || 'AUTO')
+      }
+    }
+    if (wipeData) setPkgName(obj?.pkg || '')
+    setErrors(e => ({ ...e, customDir: '', targetApk: '' }))
+  }
+
+  const handleRenameToggle = (checked: boolean) => {
+    setRenameTarget(checked)
+    setErrors(e => ({ ...e, destDir: '', targetApk: '' }))
+    if (checked) {
+      const folder = destDir.trim().split('/').filter(Boolean).pop()
+      setAutoApk(false)
+      setTargetApk(folder ? `${folder}.apk` : '')
+    } else if (selectedTarget === 'custom') {
+      setAutoApk(true)
+      setTargetApk('AUTO')
+    } else {
+      setAutoApk(false)
+      setTargetApk(currentPreset?.apk || 'AUTO')
+    }
+  }
+
+  const handleDestDirChange = (val: string) => {
+    setDestDir(val)
+    const folder = val.trim().split('/').filter(Boolean).pop()
+    if (!autoApk) setTargetApk(folder ? `${folder}.apk` : '')
+    setErrors(x => ({ ...x, destDir: '', targetApk: '' }))
   }
 
   const handleAutoApkToggle = (checked: boolean) => {
     setAutoApk(checked)
-    setTargetApk(checked ? 'AUTO' : currentPreset?.apk || '')
+    if (checked) {
+      setTargetApk('AUTO')
+    } else if (renameTarget) {
+      const folder = destDir.trim().split('/').filter(Boolean).pop()
+      setTargetApk(folder ? `${folder}.apk` : '')
+    } else {
+      setTargetApk(currentPreset && currentPreset.value !== 'custom' ? currentPreset.apk : '')
+    }
     setErrors(e => ({ ...e, targetApk: '' }))
   }
 
@@ -203,8 +247,8 @@ export default function App() {
     setCustomDir('')
     setRenameTarget(false)
     setDestDir('')
-    setAutoApk(true)
-    setTargetApk('AUTO')
+    setAutoApk(false)
+    setTargetApk('LatinImeGoogle.apk')
     setRegisterColorOs(true)
     setNewPkgName('')
     setWipeData(false)
@@ -250,7 +294,7 @@ export default function App() {
     }
     if (renameTarget) {
       if ((!destDir.trim().startsWith('app/') && !destDir.trim().startsWith('priv-app/')) || !isSafeToken(destDir.trim())) {
-        nextErrs.destDir = 'New folder path must start with app/ or priv-app/ (e.g. app/FutoKeyboard).'
+        nextErrs.destDir = 'New folder path must start with app/ or priv-app/ (e.g. app/NewFolderName).'
       }
     }
     if (mode !== 'DEBLOAT' && !isSafeToken(apkVal)) {
@@ -482,7 +526,7 @@ export default function App() {
               <label className="lg-label" htmlFor="customDir">Existing Folder Path</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
-                <input id="customDir" value={customDir} placeholder="app/HeliBoard or priv-app/ExactFolderName" onChange={e => { setCustomDir(e.target.value); setErrors(x => ({ ...x, customDir: '' })) }} />
+                <input id="customDir" value={customDir} placeholder="app/ExistingFolder or priv-app/ExistingFolder" onChange={e => { setCustomDir(e.target.value); setErrors(x => ({ ...x, customDir: '' })) }} />
               </div>
               {errors.customDir && <div className="lg-err-pill">{errors.customDir}</div>}
             </div>
@@ -490,10 +534,10 @@ export default function App() {
 
           <div className="lg-check-row">
             {mode !== 'DEBLOAT' && (
-              <GlassCheckbox label="Rename folder & APK" checked={renameTarget} onChange={setRenameTarget} />
+              <GlassCheckbox label="Rename folder & APK" checked={renameTarget} onChange={handleRenameToggle} />
             )}
-            {mode !== 'DEBLOAT' && (
-              <GlassCheckbox label="Auto-detect APK name" checked={autoApk} onChange={handleAutoApkToggle} />
+            {mode !== 'DEBLOAT' && !renameTarget && (
+              <GlassCheckbox label="Auto-detect existing APK" checked={autoApk} onChange={handleAutoApkToggle} />
             )}
             {mode === 'REPLACE' && (
               <GlassCheckbox label="Register in ColorOS pl.fs" checked={registerColorOs} onChange={setRegisterColorOs} />
@@ -509,7 +553,7 @@ export default function App() {
               </label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
-                <input id="destDir" value={destDir} placeholder="app/FutoKeyboard" onChange={e => { setDestDir(e.target.value); setErrors(x => ({ ...x, destDir: '' })) }} />
+                <input id="destDir" value={destDir} placeholder="app/NewFolderName" onChange={e => handleDestDirChange(e.target.value)} />
               </div>
               {errors.destDir && <div className="lg-err-pill">{errors.destDir}</div>}
             </div>
@@ -520,7 +564,7 @@ export default function App() {
               <label className="lg-label" htmlFor="targetApk">Installed APK Filename</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
-                <input id="targetApk" value={targetApk} disabled={autoApk} onChange={e => { setTargetApk(e.target.value); setErrors(x => ({ ...x, targetApk: '' })) }} />
+                <input id="targetApk" value={targetApk} placeholder="AppName.apk" disabled={!renameTarget && autoApk} onChange={e => { setTargetApk(e.target.value); setErrors(x => ({ ...x, targetApk: '' })) }} />
               </div>
               {errors.targetApk && <div className="lg-err-pill">{errors.targetApk}</div>}
             </div>
@@ -564,7 +608,7 @@ export default function App() {
               <label className="lg-label" htmlFor="newPkgName">New Package Name for ColorOS pl.fs &amp; system_app_name (Auto-filled from APK)</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-                <input id="newPkgName" value={newPkgName} placeholder="org.futo.inputmethod.latin" onChange={e => { setNewPkgName(e.target.value); setErrors(x => ({ ...x, newPkgName: '' })) }} />
+                <input id="newPkgName" value={newPkgName} placeholder="com.example.newapp" onChange={e => { setNewPkgName(e.target.value); setErrors(x => ({ ...x, newPkgName: '' })) }} />
               </div>
               {errors.newPkgName && <div className="lg-err-pill">{errors.newPkgName}</div>}
             </div>
@@ -575,7 +619,7 @@ export default function App() {
               <label className="lg-label" htmlFor="pkgName">Old Package Name to Wipe (/data/data)</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14" /></svg>
-                <input id="pkgName" value={pkgName} placeholder="helium314.keyboard" onChange={e => { setPkgName(e.target.value); setErrors(x => ({ ...x, pkgName: '' })) }} />
+                <input id="pkgName" value={pkgName} placeholder="com.example.oldapp" onChange={e => { setPkgName(e.target.value); setErrors(x => ({ ...x, pkgName: '' })) }} />
               </div>
               {errors.pkgName && <div className="lg-err-pill">{errors.pkgName}</div>}
             </div>

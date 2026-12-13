@@ -1,5 +1,14 @@
 [
   {
+    "value": "custom",
+    "label": "Custom Folder…",
+    "sub": "Any app/ or priv-app/ path",
+    "apk": "AUTO",
+    "pkg": "",
+    "risk": "caution",
+    "note": "Verify exact path via 'adb shell ls /system/app' or '/system/priv-app' first."
+  },
+  {
     "value": "app/LatinImeGoogle",
     "label": "app/LatinImeGoogle",
     "sub": "Keyboard (Gboard)",
@@ -61,14 +70,5 @@
     "pkg": "com.coloros.filemanager",
     "risk": "caution",
     "note": "Lives in priv-app/. Keep a Rollback ZIP ready before replacing."
-  },
-  {
-    "value": "custom",
-    "label": "Custom Folder…",
-    "sub": "Any app/ or priv-app/ path",
-    "apk": "AUTO",
-    "pkg": "",
-    "risk": "caution",
-    "note": "Verify exact path via 'adb shell ls /system/app' or '/system/priv-app' first."
   }
 ]
