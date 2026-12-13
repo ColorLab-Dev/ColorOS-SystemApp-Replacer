@@ -145,7 +145,7 @@ jobs:
           PREFIX="Replace"
           [ "${{ inputs.action_mode }}" = "RESTORE" ] && PREFIX="Restore"
           [ "${{ inputs.action_mode }}" = "DEBLOAT" ] && PREFIX="Debloat"
-          [ "${{ inputs.dry_run }}" = "1" ] && PREFIX="DryRun_${PREFIX}"
+          [ "${{ steps.prep.outputs.dry_flag }}" = "1" ] && PREFIX="DryRun_${PREFIX}"
           ZIP_NAME="${PREFIX}_${SAFE_NAME}_${{ inputs.compatibility_mode }}.zip"
           cd build
           zip -r9 "../$ZIP_NAME" META-INF payload meta.json

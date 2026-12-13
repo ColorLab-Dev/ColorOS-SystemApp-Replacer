@@ -39,6 +39,28 @@ abort() {
   exit 1
 }
 
+read_prop() {
+  for _key in "$@"; do
+    for _pf in $PROP_FILES; do
+      if [ -f "$_pf" ]; then
+        _val=$(grep "^${_key}=" "$_pf" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r')
+        if [ -n "$_val" ]; then
+          printf '%s' "$_val"
+          return 0
+        fi
+      fi
+    done
+    if command -v getprop >/dev/null 2>&1; then
+      _val=$(getprop "$_key" 2>/dev/null | tr -d '\r')
+      if [ -n "$_val" ]; then
+        printf '%s' "$_val"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
 verify_sha256() {
   FILE_PATH="$1"
   if [ -n "$EXPECTED_SHA256" ] && [ "$EXPECTED_SHA256" != "NONE" ]; then
@@ -125,34 +147,51 @@ mount -o rw /system_root 2>/dev/null
 mount -o rw,remount /system_root 2>/dev/null
 mount -o rw /system 2>/dev/null
 mount -o rw,remount /system 2>/dev/null
+mount -o ro /vendor 2>/dev/null
+mount -o ro /odm 2>/dev/null
 
-if [ -f /system_root/system/build.prop ]; then
-  SYS=/system_root/system
-elif [ -f /system/build.prop ]; then
-  SYS=/system
-else
-  abort "Incompatible partition layout: could not mount /system read-write."
+SYS=""
+for _cand in /system_root/system /system /system/system; do
+  if [ -f "$_cand/build.prop" ] && [ -d "$_cand/app" ]; then
+    SYS="$_cand"
+    break
+  fi
+done
+if [ -z "$SYS" ]; then
+  for _cand in /system /system_root/system /system/system; do
+    if [ -f "$_cand/build.prop" ]; then
+      SYS="$_cand"
+      break
+    fi
+  done
 fi
+[ -n "$SYS" ] || abort "Incompatible partition layout: could not mount /system read-write."
 
-touch "$SYS/.rw_test" 2>/dev/null || abort "System partition is read-only (dynamic super/RO block)."
+touch "$SYS/.rw_test" 2>/dev/null || abort "System partition is read-only ($SYS)."
 rm -f "$SYS/.rw_test"
 
-DEV=$(grep -m1 '^ro.product.device=' "$SYS/build.prop" | cut -d= -f2)
-MOD=$(grep -m1 '^ro.product.model=' "$SYS/build.prop" | cut -d= -f2)
-BRAND=$(grep -m1 '^ro.product.brand=' "$SYS/build.prop" | cut -d= -f2)
-SDK=$(grep -m1 '^ro.build.version.sdk=' "$SYS/build.prop" | cut -d= -f2)
-COLOROS_VER=$(grep -m1 '^ro.build.version.opporom=' "$SYS/build.prop" | cut -d= -f2)
+PROP_FILES="$SYS/build.prop $SYS/etc/prop.default /vendor/build.prop /vendor/default.prop $SYS/vendor/build.prop /odm/build.prop /odm/etc/build.prop /system_root/default.prop /default.prop /prop.default"
 
+DEV=$(read_prop ro.product.device ro.product.system.device ro.product.vendor.device ro.product.odm.device ro.build.product ro.product.name)
+MOD=$(read_prop ro.product.model ro.product.system.model ro.product.vendor.model ro.product.odm.model ro.vendor.oppo.product.model ro.oppo.product.model)
+BRAND=$(read_prop ro.product.brand ro.product.system.brand ro.product.vendor.brand ro.product.odm.brand)
+SDK=$(read_prop ro.build.version.sdk ro.system.build.version.sdk ro.vendor.build.version.sdk)
+COLOROS_VER=$(read_prop ro.build.version.opporom ro.build.version.oplusrom ro.rom.different.version ro.oppo.version ro.vendor.oppo.version)
+FINGERPRINT=$(read_prop ro.build.fingerprint ro.system.build.fingerprint ro.vendor.build.fingerprint ro.odm.build.fingerprint)
+
+ui_print "- System: $SYS"
 ui_print "- Device: $BRAND $MOD ($DEV) | SDK $SDK | ROM $COLOROS_VER"
 
 if [ "$COMPAT_MODE" = "CPH2015_STRICT" ]; then
   [ "$SDK" = "28" ] || abort "Expected SDK 28 (Android 9), found SDK $SDK."
-  if [ "$DEV" != "OP4C7D" ] && [ "$MOD" != "CPH2015" ]; then
-    abort "Expected CPH2015 / OP4C7D, found $MOD ($DEV)."
-  fi
+  case "$DEV $MOD $FINGERPRINT" in
+    *OP4C7D*|*CPH2015*) ;;
+    *) abort "Expected CPH2015 / OP4C7D, found $MOD ($DEV)." ;;
+  esac
 else
   [ -n "$SDK" ] && [ "$SDK" -ge 28 ] 2>/dev/null || abort "Unsupported Android SDK ($SDK). Requires SDK 28+."
-  if [ -z "$COLOROS_VER" ] && [ "$BRAND" != "OPPO" ] && [ "$BRAND" != "realme" ]; then
+  BRAND_LC=$(printf '%s' "$BRAND" | tr 'A-Z' 'a-z')
+  if [ -z "$COLOROS_VER" ] && [ "$BRAND_LC" != "oppo" ] && [ "$BRAND_LC" != "realme" ] && [ "$BRAND_LC" != "oneplus" ]; then
     abort "Non-ColorOS/Oppo/Realme ROM detected ($BRAND). Aborting for safety."
   fi
 fi
@@ -169,9 +208,6 @@ APP_FOLDER_NAME=$(basename "$TARGET_DIR")
 rm -rf /tmp/sysapp_work
 mkdir -p /tmp/sysapp_work
 
-# ==============================================================================
-# MODE 1: RESTORE / ROLLBACK
-# ==============================================================================
 if [ "$ACTION_MODE" = "RESTORE" ]; then
   if [ -z "$TARGET_APK" ] || [ "$TARGET_APK" = "AUTO" ]; then
     FOUND_APK=$(ls -1 "$FULL_TARGET"/*.apk 2>/dev/null | head -n 1)
@@ -229,9 +265,6 @@ if [ "$ACTION_MODE" = "RESTORE" ]; then
   exit 0
 fi
 
-# ==============================================================================
-# MODE 2: SAFE DEBLOAT (Backup + Remove)
-# ==============================================================================
 if [ "$ACTION_MODE" = "DEBLOAT" ]; then
   [ -d "$FULL_TARGET" ] || abort "Target folder not found: $FULL_TARGET"
   ui_print "- Target verified: $FULL_TARGET"
@@ -250,9 +283,6 @@ if [ "$ACTION_MODE" = "DEBLOAT" ]; then
   exit 0
 fi
 
-# ==============================================================================
-# MODE 3: REPLACE SYSTEM APP
-# ==============================================================================
 [ -d "$FULL_TARGET" ] || abort "Target folder not found: $FULL_TARGET"
 
 if [ -z "$TARGET_APK" ] || [ "$TARGET_APK" = "AUTO" ]; then
