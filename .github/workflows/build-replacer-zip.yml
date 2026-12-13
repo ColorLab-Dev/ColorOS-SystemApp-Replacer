@@ -1,160 +1,131 @@
-name: Build System App Replacer ZIP
+name: Build Flashable System App ZIP
 
 on:
   workflow_dispatch:
     inputs:
       action_mode:
-        description: '1. Action Mode (REPLACE, RESTORE, or DEBLOAT)'
-        required: true
+        description: "Action mode"
         type: choice
-        default: 'REPLACE'
-        options:
-          - REPLACE
-          - RESTORE
-          - DEBLOAT
+        default: "REPLACE"
+        options: [REPLACE, RESTORE, DEBLOAT]
       target_dir:
-        description: '2. Select System App Folder'
+        description: "Existing / original system folder (e.g. app/LatinImeGoogle)"
+        type: string
         required: true
+        default: "app/LatinImeGoogle"
+      dest_dir:
+        description: "Optional renamed folder (REPLACE: new install path; RESTORE: current folder to remove)"
+        type: string
+        required: false
+        default: ""
+      target_apk:
+        description: "APK filename inside folder (or AUTO)"
+        type: string
+        required: true
+        default: "AUTO"
+      apk_url:
+        description: "Direct HTTPS .apk URL (required for REPLACE; optional stock fallback for RESTORE)"
+        type: string
+        required: false
+        default: ""
+      compat_mode:
+        description: "Device & ROM abort guard"
         type: choice
-        default: 'app/LatinImeGoogle'
-        options:
-          - app/LatinImeGoogle
-          - app/OppoBrowser
-          - app/Calculator2
-          - app/OppoCompass2
-          - app/ColorDirectService
-          - priv-app/OppoMusic
-          - priv-app/OppoFileManager
-          - custom
-      custom_target_dir:
-        description: '3. Custom Target Folder (only if "custom" selected above, e.g. app/FolderName)'
+        default: "CPH2015_STRICT"
+        options: [CPH2015_STRICT, COLOROS_MULTI_OS]
+      register_coloros:
+        description: "Register new package in ColorOS pl.fs (XOR 0x9E) and system_app_name"
+        type: boolean
+        default: true
+      new_pkg_name:
+        description: "Optional new package override for pl.fs (auto-read from APK if empty)"
+        type: string
         required: false
+        default: ""
+      wipe_pkg_name:
+        description: "Optional package name to wipe /data/data/<pkg>"
         type: string
-        default: ''
-      target_apk_name:
-        description: '4. Exact Target APK Filename in /system (or AUTO)'
-        required: true
-        type: string
-        default: 'AUTO'
-      old_package_name:
-        description: '5. Package Name to wipe /data/data (optional)'
         required: false
-        type: string
-        default: ''
-      new_apk_url:
-        description: '6. Direct URL to Replacement APK (or Stock APK for Rollback)'
-        required: false
-        type: string
-        default: ''
-      compatibility_mode:
-        description: '7. Device & OS Guard Mode (aborts if incompatible)'
-        required: true
-        type: choice
-        default: 'CPH2015_STRICT'
-        options:
-          - CPH2015_STRICT
-          - COLOROS_MULTI_OS
+        default: ""
       dry_run:
-        description: '8. Dry-Run Test Only (verify checks in recovery without modifying /system)'
-        required: false
+        description: "Dry-Run test only (no writes to /system)"
         type: boolean
         default: false
-
-permissions:
-  contents: write
 
 jobs:
   build-zip:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Prepare payload and compute SHA-256
+      - name: Prepare inputs & download APK
         id: prep
+        env:
+          ACTION_MODE: ${{ inputs.action_mode }}
+          TARGET_DIR: ${{ inputs.target_dir }}
+          DEST_DIR: ${{ inputs.dest_dir }}
+          APK_URL: ${{ inputs.apk_url }}
+          COMPAT_MODE: ${{ inputs.compat_mode }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          mkdir -p build/payload build/META-INF/com/google/android
-
-          if [ "${{ inputs.target_dir }}" = "custom" ]; then
-            RESOLVED_DIR="${{ inputs.custom_target_dir }}"
-          else
-            RESOLVED_DIR="${{ inputs.target_dir }}"
+          APK_PATH=""
+          if [ -n "$APK_URL" ]; then
+            curl -fsSL "$APK_URL" -o /tmp/input.apk
+            unzip -l /tmp/input.apk | grep -q 'AndroidManifest\.xml$'
+            APK_PATH="/tmp/input.apk"
+          elif [ "$ACTION_MODE" = "REPLACE" ]; then
+            echo "::error::apk_url is required when action_mode is REPLACE."
+            exit 1
           fi
-
-          [ -n "$RESOLVED_DIR" ] || { echo "::error::Custom target folder cannot be empty."; exit 1; }
-          case "$RESOLVED_DIR" in
-            app/*|priv-app/*) ;;
-            *) echo "::error::Target folder must start with app/ or priv-app/"; exit 1 ;;
-          esac
-
-          SHA="NONE"
-          if [ "${{ inputs.action_mode }}" = "REPLACE" ]; then
-            if [ -n "${{ inputs.new_apk_url }}" ]; then
-              curl -fL "${{ inputs.new_apk_url }}" -o build/payload/replacement.apk
-            elif [ -f "input/replacement.apk" ]; then
-              cp input/replacement.apk build/payload/replacement.apk
-            else
-              echo "::error::REPLACE mode requires new_apk_url or input/replacement.apk."
-              exit 1
-            fi
-            unzip -l build/payload/replacement.apk AndroidManifest.xml >/dev/null
-            SHA=$(sha256sum build/payload/replacement.apk | awk '{print $1}')
-          elif [ "${{ inputs.action_mode }}" = "RESTORE" ]; then
-            if [ -n "${{ inputs.new_apk_url }}" ]; then
-              curl -fL "${{ inputs.new_apk_url }}" -o build/payload/stock.apk
-              unzip -l build/payload/stock.apk AndroidManifest.xml >/dev/null
-              SHA=$(sha256sum build/payload/stock.apk | awk '{print $1}')
-            elif [ -f "input/stock.apk" ]; then
-              cp input/stock.apk build/payload/stock.apk
-              unzip -l build/payload/stock.apk AndroidManifest.xml >/dev/null
-              SHA=$(sha256sum build/payload/stock.apk | awk '{print $1}')
-            fi
-          fi
-
-          DRY_FLAG="0"
-          [ "${{ inputs.dry_run }}" = "true" ] && DRY_FLAG="1"
-
-          echo "resolved_dir=$RESOLVED_DIR" >> "$GITHUB_OUTPUT"
-          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
-          echo "dry_flag=$DRY_FLAG" >> "$GITHUB_OUTPUT"
-
-      - name: Generate update-binary and meta.json
-        run: |
-          set -euo pipefail
-          cp scripts/update-binary.template build/META-INF/com/google/android/update-binary
-          sed -i "s|__TARGET_DIR__|${{ steps.prep.outputs.resolved_dir }}|g" build/META-INF/com/google/android/update-binary
-          sed -i "s|__TARGET_APK__|${{ inputs.target_apk_name }}|g" build/META-INF/com/google/android/update-binary
-          sed -i "s|__PKG_NAME__|${{ inputs.old_package_name }}|g" build/META-INF/com/google/android/update-binary
-          sed -i "s|__COMPAT_MODE__|${{ inputs.compatibility_mode }}|g" build/META-INF/com/google/android/update-binary
-          sed -i "s|__ACTION_MODE__|${{ inputs.action_mode }}|g" build/META-INF/com/google/android/update-binary
-          sed -i "s|__DRY_RUN__|${{ steps.prep.outputs.dry_flag }}|g" build/META-INF/com/google/android/update-binary
-          sed -i "s|__EXPECTED_SHA256__|${{ steps.prep.outputs.sha256 }}|g" build/META-INF/com/google/android/update-binary
-          printf '#MAGISK\n' > build/META-INF/com/google/android/updater-script
-          chmod 0755 build/META-INF/com/google/android/update-binary
-
-          cat << META > build/meta.json
-          {"target_dir":"${{ steps.prep.outputs.resolved_dir }}","target_apk":"${{ inputs.target_apk_name }}","pkg_name":"${{ inputs.old_package_name }}","compat_mode":"${{ inputs.compatibility_mode }}","action_mode":"${{ inputs.action_mode }}","dry_run":"${{ steps.prep.outputs.dry_flag }}","sha256":"${{ steps.prep.outputs.sha256 }}"}
-          META
-
-      - name: Package recovery-flashable ZIP
-        id: pkg
-        run: |
-          set -euo pipefail
-          SAFE_NAME=$(echo "${{ steps.prep.outputs.resolved_dir }}" | tr '/' '_')
           PREFIX="Replace"
-          [ "${{ inputs.action_mode }}" = "RESTORE" ] && PREFIX="Restore"
-          [ "${{ inputs.action_mode }}" = "DEBLOAT" ] && PREFIX="Debloat"
-          [ "${{ steps.prep.outputs.dry_flag }}" = "1" ] && PREFIX="DryRun_${PREFIX}"
-          ZIP_NAME="${PREFIX}_${SAFE_NAME}_${{ inputs.compatibility_mode }}.zip"
-          cd build
-          zip -r9 "../$ZIP_NAME" META-INF payload meta.json
-          cd ..
-          echo "zip_name=$ZIP_NAME" >> "$GITHUB_OUTPUT"
+          [ "$ACTION_MODE" = "RESTORE" ] && PREFIX="Restore"
+          [ "$ACTION_MODE" = "DEBLOAT" ] && PREFIX="Debloat"
+          [ "$DRY_RUN" = "true" ] && PREFIX="DryRun_${PREFIX}"
+          LABEL_DIR="$TARGET_DIR"
+          [ "$ACTION_MODE" = "REPLACE" ] && [ -n "$DEST_DIR" ] && LABEL_DIR="$DEST_DIR"
+          OUT_NAME="${PREFIX}_${LABEL_DIR//\//_}_${COMPAT_MODE}.zip"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          echo "out_name=$OUT_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Package flashable recovery ZIP
+        env:
+          ACTION_MODE: ${{ inputs.action_mode }}
+          TARGET_DIR: ${{ inputs.target_dir }}
+          DEST_DIR: ${{ inputs.dest_dir }}
+          TARGET_APK: ${{ inputs.target_apk }}
+          COMPAT_MODE: ${{ inputs.compat_mode }}
+          REGISTER_COLOROS: ${{ inputs.register_coloros }}
+          NEW_PKG_NAME: ${{ inputs.new_pkg_name }}
+          WIPE_PKG_NAME: ${{ inputs.wipe_pkg_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          APK_PATH: ${{ steps.prep.outputs.apk_path }}
+          OUT_NAME: ${{ steps.prep.outputs.out_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          OUT_FILE="dist/$OUT_NAME"
+          CMD=(./scripts/make_replacer_zip.sh)
+          if [ "$ACTION_MODE" = "REPLACE" ]; then
+            CMD+=("$TARGET_DIR" "$TARGET_APK" "$APK_PATH" "$OUT_FILE" "$COMPAT_MODE" "$WIPE_PKG_NAME")
+            [ -n "$DEST_DIR" ] && CMD+=(--rename "$DEST_DIR")
+            if [ "$REGISTER_COLOROS" = "false" ]; then CMD+=(--no-coloros-reg); elif [ -n "$NEW_PKG_NAME" ]; then CMD+=(--new-pkg "$NEW_PKG_NAME"); fi
+          elif [ "$ACTION_MODE" = "RESTORE" ]; then
+            CMD+=(--restore "$TARGET_DIR" "$TARGET_APK" "$OUT_FILE" "$COMPAT_MODE" "$WIPE_PKG_NAME")
+            [ -n "$APK_PATH" ] && CMD+=("$APK_PATH")
+            [ -n "$DEST_DIR" ] && CMD+=(--rename "$DEST_DIR")
+          else
+            CMD+=(--debloat "$TARGET_DIR" "$OUT_FILE" "$COMPAT_MODE" "$WIPE_PKG_NAME")
+          fi
+          [ "$DRY_RUN" = "true" ] && CMD+=(--dry-run)
+          "${CMD[@]}"
+          unzip -p "$OUT_FILE" META-INF/com/google/android/update-binary > /tmp/check-binary
+          sh -n /tmp/check-binary
+          ! grep -Eq '__[A-Z0-9_]+__' /tmp/check-binary
 
       - name: Upload flashable ZIP artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.pkg.outputs.zip_name }}
-          path: ${{ steps.pkg.outputs.zip_name }}
-          retention-days: 30
+          name: ${{ steps.prep.outputs.out_name }}
+          path: dist/${{ steps.prep.outputs.out_name }}
+          if-no-files-found: error
