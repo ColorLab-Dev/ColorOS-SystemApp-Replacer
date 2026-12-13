@@ -119,11 +119,13 @@ function detectApkSigBlock(bytes: Uint8Array, cdOffset: number | null): { hasV2:
   const inspectBlockEndingAt = (endOffset: number) => {
     let hasV2 = false
     let hasV3 = false
+    let parsedPairs = false
     if (endOffset >= 32) {
       const blockSize = readUint64LE(view, endOffset - 24)
       const pairsStart = endOffset - blockSize
       const pairsEnd = endOffset - 24
       if (pairsStart >= 8 && pairsStart < pairsEnd && readUint64LE(view, pairsStart - 8) === blockSize) {
+        parsedPairs = true
         let p = pairsStart
         while (p + 12 <= pairsEnd) {
           const pairLen = readUint64LE(view, p)
@@ -135,7 +137,7 @@ function detectApkSigBlock(bytes: Uint8Array, cdOffset: number | null): { hasV2:
         }
       }
     }
-    return { hasV2, hasV3, hasBlock: true }
+    return { hasV2, hasV3, hasBlock: !parsedPairs }
   }
 
   if (cdOffset !== null && matchesMagicAt(bytes, cdOffset - 16)) {

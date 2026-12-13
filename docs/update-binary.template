@@ -107,14 +107,22 @@ install_apk_folder() {
   mkdir -p "$DST_DIR"
   cp -f "$SRC_APK" "$DST_DIR/$DST_APK_NAME" || abort "Failed to copy APK to $DST_DIR/$DST_APK_NAME"
 
-  if unzip -l "$SRC_APK" 'lib/arm64-v8a/*.so' >/dev/null 2>&1; then
+  if unzip -l "$SRC_APK" 2>/dev/null | grep -q 'lib/arm64-v8a/.*\.so$'; then
     mkdir -p "$DST_DIR/lib/arm64"
     unzip -j -o "$SRC_APK" 'lib/arm64-v8a/*.so' -d "$DST_DIR/lib/arm64" >/dev/null 2>&1
-    ui_print "- Extracted arm64-v8a native libraries"
-  elif unzip -l "$SRC_APK" 'lib/armeabi-v7a/*.so' >/dev/null 2>&1; then
+    if ls "$DST_DIR/lib/arm64"/*.so >/dev/null 2>&1; then
+      ui_print "- Extracted arm64-v8a native libraries"
+    else
+      rm -rf "$DST_DIR/lib"
+    fi
+  elif unzip -l "$SRC_APK" 2>/dev/null | grep -q 'lib/armeabi-v7a/.*\.so$'; then
     mkdir -p "$DST_DIR/lib/arm"
     unzip -j -o "$SRC_APK" 'lib/armeabi-v7a/*.so' -d "$DST_DIR/lib/arm" >/dev/null 2>&1
-    ui_print "- Extracted armeabi-v7a native libraries"
+    if ls "$DST_DIR/lib/arm"/*.so >/dev/null 2>&1; then
+      ui_print "- Extracted armeabi-v7a native libraries"
+    else
+      rm -rf "$DST_DIR/lib"
+    fi
   fi
 
   chown -R 0:0 "$DST_DIR"
@@ -170,14 +178,14 @@ fi
 touch "$SYS/.rw_test" 2>/dev/null || abort "System partition is read-only ($SYS)."
 rm -f "$SYS/.rw_test"
 
-PROP_FILES="$SYS/build.prop $SYS/etc/prop.default /vendor/build.prop /vendor/default.prop $SYS/vendor/build.prop /odm/build.prop /odm/etc/build.prop /system_root/default.prop /default.prop /prop.default"
+PROP_FILES="$SYS/build.prop $SYS/etc/prop.default /vendor/build.prop /vendor/default.prop $SYS/vendor/build.prop /odm/build.prop /odm/etc/build.prop /vendor/odm/etc/build.prop /system_root/default.prop /default.prop /prop.default"
 
-DEV=$(read_prop ro.product.device ro.product.system.device ro.product.vendor.device ro.product.odm.device ro.build.product ro.product.name)
-MOD=$(read_prop ro.product.model ro.product.system.model ro.product.vendor.model ro.product.odm.model ro.vendor.oppo.product.model ro.oppo.product.model)
+DEV=$(read_prop ro.product.device ro.product.system.device ro.product.vendor.device ro.vendor.product.device ro.product.odm.device ro.build.product ro.product.name)
+MOD=$(read_prop ro.product.model ro.product.system.model ro.product.vendor.model ro.vendor.product.model ro.product.odm.model ro.vendor.oppo.product.model ro.oppo.product.model)
 BRAND=$(read_prop ro.product.brand ro.product.system.brand ro.product.vendor.brand ro.product.odm.brand)
 SDK=$(read_prop ro.build.version.sdk ro.system.build.version.sdk ro.vendor.build.version.sdk)
 COLOROS_VER=$(read_prop ro.build.version.opporom ro.build.version.oplusrom ro.rom.different.version ro.oppo.version ro.vendor.oppo.version)
-FINGERPRINT=$(read_prop ro.build.fingerprint ro.system.build.fingerprint ro.vendor.build.fingerprint ro.odm.build.fingerprint)
+FINGERPRINT=$(read_prop ro.build.fingerprint ro.system.build.fingerprint ro.vendor.build.fingerprint ro.odm.build.fingerprint ro.build.ota.versionname)
 
 ui_print "- System: $SYS"
 ui_print "- Device: $BRAND $MOD ($DEV) | SDK $SDK | ROM $COLOROS_VER"
@@ -222,7 +230,7 @@ if [ "$ACTION_MODE" = "RESTORE" ]; then
   STOCK_APK="/tmp/sysapp_work/payload/stock.apk"
 
   if [ -s "$STOCK_APK" ]; then
-    unzip -l "$STOCK_APK" AndroidManifest.xml >/dev/null 2>&1 || abort "Bundled stock.apk is not a valid APK."
+    unzip -l "$STOCK_APK" 2>/dev/null | grep -q 'AndroidManifest\.xml$' || abort "Bundled stock.apk is not a valid APK."
     verify_sha256 "$STOCK_APK"
     ui_print "- Source: Bundled stock APK ($TARGET_APK)"
     if [ "$DRY_RUN" = "1" ]; then
@@ -295,7 +303,7 @@ fi
 unzip -o "$ZIPFILE" "payload/replacement.apk" -d /tmp/sysapp_work >/dev/null 2>&1
 NEW_APK="/tmp/sysapp_work/payload/replacement.apk"
 [ -s "$NEW_APK" ] || abort "Bundled replacement.apk missing or empty."
-unzip -l "$NEW_APK" AndroidManifest.xml >/dev/null 2>&1 || abort "Invalid APK (missing AndroidManifest.xml)."
+unzip -l "$NEW_APK" 2>/dev/null | grep -q 'AndroidManifest\.xml$' || abort "Invalid APK (missing AndroidManifest.xml)."
 verify_sha256 "$NEW_APK"
 
 NEW_KB=$(( ($(wc -c < "$NEW_APK") + 1023) / 1024 ))
