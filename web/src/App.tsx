@@ -20,7 +20,7 @@ import {
 } from './lib/zipBuilder'
 
 const FALLBACK_PRESETS: PresetItem[] = [
-  { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard (Gboard)', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin', risk: 'safe', note: 'Ideal for replacing stock keyboard with HeliBoard or OpenBoard.' },
+  { value: 'app/LatinImeGoogle', label: 'app/LatinImeGoogle', sub: 'Keyboard (Gboard)', apk: 'LatinImeGoogle.apk', pkg: 'com.google.android.inputmethod.latin', risk: 'safe', note: 'Ideal for replacing stock keyboard with HeliBoard or FUTO Keyboard.' },
   { value: 'app/OppoBrowser', label: 'app/OppoBrowser', sub: 'ColorOS Browser', apk: 'OppoBrowser.apk', pkg: 'com.heytap.browser', risk: 'safe', note: 'Safe to replace or debloat.' },
   { value: 'app/Calculator2', label: 'app/Calculator2', sub: 'ColorOS Calculator', apk: 'Calculator2.apk', pkg: 'com.coloros.calculator', risk: 'safe', note: 'Standalone utility app.' },
   { value: 'priv-app/OppoMusic', label: 'priv-app/OppoMusic', sub: 'ColorOS Music', apk: 'OppoMusic.apk', pkg: 'com.oppo.music', risk: 'caution', note: 'Lives in priv-app/. Keep a Rollback ZIP ready.' },
@@ -33,10 +33,10 @@ const COMPAT_OPTIONS = [
 ]
 
 const GUARDS = [
-  { title: 'Protected STOCK_ORIGINAL Backup', text: 'Your first untouched stock app is saved to /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/ and never overwritten, even if you flash multiple replacement APKs.' },
-  { title: 'SHA-256 & APK Signature Verification', text: 'Checks AndroidManifest.xml, v1/v2/v3 signing blocks via ZIP EOCD/Central Directory, and bakes a SHA-256 hash verified inside recovery before writing.' },
-  { title: 'Dry-Run Pre-Flight Testing', text: 'Enable Dry-Run to test device/SDK guards, /system RW access, and free space in recovery without touching a single system file.' },
-  { title: 'Dual-Source Rollback & Recovery Log', text: 'Restores from a bundled stock APK (even after wiping /data) or STOCK_ORIGINAL backup, and saves /sdcard/Download/sysapp_backup/last_flash.log.' }
+  { title: 'ColorOS pl.fs (XOR 0x9E) & system_app_name Registration', text: 'Automatically reads the replacement APK package name from AndroidManifest.xml and appends it to /system/etc/security/pl.fs (XOR 0x9E encoded) and /system/etc/system_app_name so ColorOS accepts the new system app at boot.' },
+  { title: 'Protected STOCK_ORIGINAL Backup & Rename Rollback', text: 'Automatically backs up the replaced app folder, pl.fs, system_app_name, and rename metadata to /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/ before editing /system—no manual stock APK required to roll back.' },
+  { title: 'SHA-256, Manifest & v1/v2/v3 Signature Verification', text: 'Inspects AndroidManifest.xml (package + minSdk), checks v1/v2/v3 signing blocks via ZIP EOCD/Central Directory, and verifies SHA-256 inside recovery before writing.' },
+  { title: 'Dry-Run Pre-Flight & Dual-Source Rollback', text: 'Test device guards, /system RW mount, and free space without writing, and restore either from the automatic /sdcard backup or an optional bundled stock APK.' }
 ]
 
 export default function App() {
@@ -52,8 +52,12 @@ export default function App() {
   const [mode, setMode] = useState<ActionMode>('REPLACE')
   const [selectedTarget, setSelectedTarget] = useState('app/LatinImeGoogle')
   const [customDir, setCustomDir] = useState('')
-  const [autoApk, setAutoApk] = useState(false)
-  const [targetApk, setTargetApk] = useState('LatinImeGoogle.apk')
+  const [renameTarget, setRenameTarget] = useState(false)
+  const [destDir, setDestDir] = useState('')
+  const [autoApk, setAutoApk] = useState(true)
+  const [targetApk, setTargetApk] = useState('AUTO')
+  const [registerColorOs, setRegisterColorOs] = useState(true)
+  const [newPkgName, setNewPkgName] = useState('')
   const [wipeData, setWipeData] = useState(false)
   const [pkgName, setPkgName] = useState('')
   const [dryRun, setDryRun] = useState(false)
@@ -61,7 +65,7 @@ export default function App() {
 
   const [replaceApk, setReplaceApk] = useState<InspectedApk | null>(null)
   const [stockApk, setStockApk] = useState<InspectedApk | null>(null)
-  const [importedZipInfo, setImportedZipInfo] = useState<{ name: string; dir: string; guard: string } | null>(null)
+  const [importedZipInfo, setImportedZipInfo] = useState<{ name: string; dir: string; destDir: string; guard: string } | null>(null)
 
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [shakeKey, setShakeKey] = useState(0)
@@ -92,10 +96,12 @@ export default function App() {
   }, [])
 
   const resolvedDir = selectedTarget === 'custom' ? customDir.trim() : selectedTarget
+  const resolvedDestDir = renameTarget && destDir.trim() ? destDir.trim() : ''
+  const effectiveInstallDir = resolvedDestDir || resolvedDir
   const currentPreset = presets.find(p => p.value === selectedTarget)
-  const isCaution = resolvedDir.startsWith('priv-app/') || currentPreset?.risk === 'caution'
-  const riskNote = selectedTarget === 'custom' && resolvedDir.startsWith('priv-app/')
-    ? 'Custom priv-app/ target detected. Verify privileged permissions and keep a Rollback ZIP ready.'
+  const isCaution = effectiveInstallDir.startsWith('priv-app/') || currentPreset?.risk === 'caution'
+  const riskNote = effectiveInstallDir.startsWith('priv-app/')
+    ? 'priv-app/ target detected. Android 9 enforces /system/etc/permissions/privapp-permissions-*.xml; keep a Rollback ZIP ready.'
     : currentPreset?.note || 'Verify target path before flashing.'
 
   const handleModeChange = (next: ActionMode) => {
@@ -134,12 +140,16 @@ export default function App() {
         setErrors(e => ({ ...e, stockApk: '' }))
       } else {
         setReplaceApk(info)
-        setErrors(e => ({ ...e, replaceApk: '' }))
+        if (info.packageName) setNewPkgName(info.packageName)
+        setErrors(e => ({ ...e, replaceApk: '', newPkgName: '' }))
       }
       if (info.isUnsigned) {
         pushToast('Unsigned APK Warning', 'Android will reject unsigned system APKs. Sign it first.')
+      } else if (compatMode === 'CPH2015_STRICT' && info.minSdk !== null && info.minSdk > 28) {
+        pushToast('SDK Incompatible Warning', `APK requires Android SDK ${info.minSdk}, but CPH2015 is SDK 28 (Android 9).`)
       } else {
-        pushToast(isStock ? 'Stock APK Verified' : 'APK Verified', `${info.name} (${info.sizeMb} MB · ${info.abi} · ${info.sigText})`)
+        const pkgTag = info.packageName ? ` · ${info.packageName}` : ''
+        pushToast(isStock ? 'Stock APK Verified' : 'APK Verified', `${info.name} (${info.sizeMb} MB · ${info.abi} · ${info.sigText}${pkgTag})`)
       }
     } catch (err: any) {
       if (isStock) {
@@ -164,6 +174,13 @@ export default function App() {
         setSelectedTarget('custom')
         setCustomDir(meta.target_dir)
       }
+      if (meta.dest_dir && meta.dest_dir !== meta.target_dir) {
+        setRenameTarget(true)
+        setDestDir(meta.dest_dir)
+      } else {
+        setRenameTarget(false)
+        setDestDir('')
+      }
       setAutoApk(meta.target_apk === 'AUTO')
       setTargetApk(meta.target_apk || 'AUTO')
       if (meta.pkg_name) {
@@ -173,7 +190,7 @@ export default function App() {
       if (meta.compat_mode === 'CPH2015_STRICT' || meta.compat_mode === 'COLOROS_MULTI_OS') {
         setCompatMode(meta.compat_mode)
       }
-      setImportedZipInfo({ name: file.name, dir: meta.target_dir, guard: meta.compat_mode })
+      setImportedZipInfo({ name: file.name, dir: meta.target_dir, destDir: meta.dest_dir, guard: meta.compat_mode })
       pushToast('ZIP Imported', `Configured rollback for ${meta.target_dir}`)
     } catch (err: any) {
       setImportedZipInfo(null)
@@ -184,8 +201,12 @@ export default function App() {
   const resetForm = () => {
     setSelectedTarget('app/LatinImeGoogle')
     setCustomDir('')
-    setAutoApk(false)
-    setTargetApk('LatinImeGoogle.apk')
+    setRenameTarget(false)
+    setDestDir('')
+    setAutoApk(true)
+    setTargetApk('AUTO')
+    setRegisterColorOs(true)
+    setNewPkgName('')
     setWipeData(false)
     setPkgName('')
     setDryRun(false)
@@ -207,11 +228,14 @@ export default function App() {
     const apk = targetApk.trim() || 'AUTO'
     const pkg = wipeData ? pkgName.trim() : ''
     const dryFlag = dryRun ? ' --dry-run' : ''
+    const renameFlag = resolvedDestDir ? ` --rename ${resolvedDestDir}` : ''
+    const newPkgFlag = mode === 'REPLACE' && registerColorOs && newPkgName.trim() ? ` --new-pkg ${newPkgName.trim()}` : mode === 'REPLACE' && !registerColorOs ? ' --no-coloros-reg' : ''
+    const outLabel = (mode === 'REPLACE' && resolvedDestDir ? resolvedDestDir : dir).replaceAll('/', '_')
     const cmd = mode === 'REPLACE'
-      ? `./scripts/make_replacer_zip.sh ${dir} ${apk} ./replacement.apk ./Replace_${dir.replaceAll('/', '_')}.zip ${compatMode}${pkg ? ' ' + pkg : ''}${dryFlag}`
+      ? `./scripts/make_replacer_zip.sh ${dir} ${apk} ./replacement.apk ./Replace_${outLabel}.zip ${compatMode}${pkg ? ' ' + pkg : ''}${renameFlag}${newPkgFlag}${dryFlag}`
       : mode === 'RESTORE'
-        ? `./scripts/make_replacer_zip.sh --restore ${dir} ${apk} ./Restore_${dir.replaceAll('/', '_')}.zip ${compatMode}${pkg ? ' ' + pkg : ''}${dryFlag}`
-        : `./scripts/make_replacer_zip.sh --debloat ${dir} ./Debloat_${dir.replaceAll('/', '_')}.zip ${compatMode}${pkg ? ' ' + pkg : ''}${dryFlag}`
+        ? `./scripts/make_replacer_zip.sh --restore ${dir} ${apk} ./Restore_${outLabel}.zip ${compatMode}${pkg ? ' ' + pkg : ''}${renameFlag}${dryFlag}`
+        : `./scripts/make_replacer_zip.sh --debloat ${dir} ./Debloat_${outLabel}.zip ${compatMode}${pkg ? ' ' + pkg : ''}${dryFlag}`
     navigator.clipboard?.writeText(cmd).then(() => pushToast('CLI Copied', cmd)).catch(() => pushToast('CLI Command', cmd))
   }
 
@@ -219,15 +243,24 @@ export default function App() {
     const nextErrs: Record<string, string> = {}
     const apkVal = mode === 'DEBLOAT' ? 'AUTO' : targetApk.trim() || 'AUTO'
     const pkgVal = wipeData ? pkgName.trim() : ''
+    const regPkgVal = mode === 'REPLACE' && registerColorOs ? newPkgName.trim() : ''
 
     if ((!resolvedDir.startsWith('app/') && !resolvedDir.startsWith('priv-app/')) || !isSafeToken(resolvedDir)) {
       nextErrs.customDir = 'Target folder must start with app/ or priv-app/ (no spaces or ..).'
+    }
+    if (renameTarget) {
+      if ((!destDir.trim().startsWith('app/') && !destDir.trim().startsWith('priv-app/')) || !isSafeToken(destDir.trim())) {
+        nextErrs.destDir = 'New folder path must start with app/ or priv-app/ (e.g. app/FutoKeyboard).'
+      }
     }
     if (mode !== 'DEBLOAT' && !isSafeToken(apkVal)) {
       nextErrs.targetApk = 'Enter a valid APK filename (or enable Auto-detect).'
     }
     if (pkgVal && !isSafeToken(pkgVal)) {
       nextErrs.pkgName = 'Invalid package name characters.'
+    }
+    if (mode === 'REPLACE' && registerColorOs && regPkgVal && !isSafeToken(regPkgVal)) {
+      nextErrs.newPkgName = 'Invalid replacement package name.'
     }
     if (mode === 'REPLACE' && !replaceApk) {
       nextErrs.replaceApk = 'Select a valid .apk containing AndroidManifest.xml.'
@@ -245,8 +278,11 @@ export default function App() {
     try {
       const outName = await buildRecoveryZip({
         dir: resolvedDir,
+        destDir: resolvedDestDir,
         targetApk: apkVal,
         pkgName: pkgVal,
+        newPkgName: regPkgVal,
+        registerColorOs: mode === 'REPLACE' && registerColorOs,
         compatMode,
         mode,
         dryRun,
@@ -268,7 +304,8 @@ export default function App() {
     try {
       const outName = await buildRecoveryZip({
         dir: resolvedDir,
-        targetApk: targetApk.trim() || 'AUTO',
+        destDir: resolvedDestDir,
+        targetApk: 'AUTO',
         pkgName: wipeData ? pkgName.trim() : '',
         compatMode,
         mode: 'RESTORE',
@@ -324,11 +361,14 @@ export default function App() {
   ]
 
   const modeLabel = dryRun ? `${mode} [DRY-RUN TEST]` : mode
+  const installApkPreview = targetApk.trim() === 'AUTO' && resolvedDestDir
+    ? `${resolvedDestDir.split('/').pop()}.apk`
+    : targetApk.trim() || 'AUTO'
   const summaryText = mode === 'REPLACE'
-    ? `MODE  : ${modeLabel}\nTARGET: /system/${resolvedDir || '<not set>'}/${targetApk.trim() || 'AUTO'}\nSOURCE: ${replaceApk?.name || 'No replacement APK chosen'}\nGUARD : ${compatMode}`
+    ? `MODE   : ${modeLabel}\nREMOVE : /system/${resolvedDir || '<not set>'}\nINSTALL: /system/${effectiveInstallDir || '<not set>'}/${installApkPreview}\nCOLOROS: ${registerColorOs && newPkgName.trim() ? `Register ${newPkgName.trim()} in pl.fs (XOR 0x9E) + system_app_name` : 'Skip pl.fs edit'}\nBACKUP : Auto-saved to /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/\nGUARD  : ${compatMode}`
     : mode === 'RESTORE'
-      ? `MODE  : ${modeLabel}\nTARGET: /system/${resolvedDir || '<not set>'}/${targetApk.trim() || 'AUTO'}\nSOURCE: ${stockApk ? `Bundled Stock APK (${stockApk.name})` : `/sdcard/Download/sysapp_backup/STOCK_ORIGINAL/${(resolvedDir || '').split('/').pop()}`}\nGUARD : ${compatMode}`
-      : `MODE  : ${modeLabel} (Backup to STOCK_ORIGINAL + Remove)\nTARGET: /system/${resolvedDir || '<not set>'}\nGUARD : ${compatMode}`
+      ? `MODE   : ${modeLabel}\nRESTORE: /system/${resolvedDir || '<not set>'}${resolvedDestDir ? ` (remove ${resolvedDestDir})` : ''}\nSOURCE : ${stockApk ? `Bundled Stock APK (${stockApk.name})` : `/sdcard/Download/sysapp_backup/STOCK_ORIGINAL/${(resolvedDir || '').split('/').pop()}`}\nGUARD  : ${compatMode}`
+      : `MODE   : ${modeLabel} (Backup to STOCK_ORIGINAL + Remove)\nTARGET : /system/${resolvedDir || '<not set>'}\nGUARD  : ${compatMode}`
 
   const adbCommand = lastBuiltZip ? `adb push "${lastBuiltZip}" /sdcard/Download/ && adb reboot recovery` : ''
 
@@ -390,8 +430,8 @@ export default function App() {
                 {mode === 'REPLACE' ? 'Replace System App' : mode === 'RESTORE' ? 'Build Rollback ZIP' : 'Safe Debloat System App'}
               </h1>
               <p>
-                {mode === 'REPLACE' && <>Packaged locally in your browser via bundled <code>fflate</code> with SHA-256 verification.</>}
-                {mode === 'RESTORE' && <>Restores from <code>STOCK_ORIGINAL</code> backup on /sdcard or a bundled stock APK.</>}
+                {mode === 'REPLACE' && <>Auto-backups replaced app to Download, registers package in ColorOS <code>pl.fs</code> (XOR 0x9E) &amp; <code>system_app_name</code>.</>}
+                {mode === 'RESTORE' && <>Restores automatically from <code>STOCK_ORIGINAL</code> backup on /sdcard (or an optional bundled stock APK).</>}
                 {mode === 'DEBLOAT' && <>Backs up the untouched stock app to <code>STOCK_ORIGINAL</code> before removing it.</>}
               </p>
             </div>
@@ -414,7 +454,8 @@ export default function App() {
               {importedZipInfo && (
                 <div className="lg-apk-pill">
                   <div className="lg-meta-row">
-                    <span>Loaded target: <strong>{importedZipInfo.dir}</strong></span>
+                    <span>Restore: <strong>{importedZipInfo.dir}</strong></span>
+                    {importedZipInfo.destDir && <span>Clean renamed: <strong>{importedZipInfo.destDir}</strong></span>}
                     <span>Guard: <strong>{importedZipInfo.guard}</strong></span>
                   </div>
                 </div>
@@ -423,7 +464,7 @@ export default function App() {
           )}
 
           <GlassSelect
-            label="Target System App Folder"
+            label={mode === 'RESTORE' ? 'Original System App Folder to Restore' : 'Existing System App Folder to Replace'}
             icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>}
             value={selectedTarget}
             options={presets.map(p => ({ value: p.value, label: p.label, sub: p.sub }))}
@@ -438,10 +479,10 @@ export default function App() {
 
           {selectedTarget === 'custom' && (
             <div key={`cd-${shakeKey}`} className={`lg-field ${errors.customDir ? 'shake' : ''}`}>
-              <label className="lg-label" htmlFor="customDir">Custom Folder Path</label>
+              <label className="lg-label" htmlFor="customDir">Existing Folder Path</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
-                <input id="customDir" value={customDir} placeholder="app/ExactFolderName or priv-app/ExactFolderName" onChange={e => { setCustomDir(e.target.value); setErrors(x => ({ ...x, customDir: '' })) }} />
+                <input id="customDir" value={customDir} placeholder="app/HeliBoard or priv-app/ExactFolderName" onChange={e => { setCustomDir(e.target.value); setErrors(x => ({ ...x, customDir: '' })) }} />
               </div>
               {errors.customDir && <div className="lg-err-pill">{errors.customDir}</div>}
             </div>
@@ -449,31 +490,39 @@ export default function App() {
 
           <div className="lg-check-row">
             {mode !== 'DEBLOAT' && (
+              <GlassCheckbox label="Rename folder & APK" checked={renameTarget} onChange={setRenameTarget} />
+            )}
+            {mode !== 'DEBLOAT' && (
               <GlassCheckbox label="Auto-detect APK name" checked={autoApk} onChange={handleAutoApkToggle} />
             )}
-            <GlassCheckbox label="Wipe /data/data" checked={wipeData} shape="circle" onChange={handleWipeToggle} />
+            {mode === 'REPLACE' && (
+              <GlassCheckbox label="Register in ColorOS pl.fs" checked={registerColorOs} onChange={setRegisterColorOs} />
+            )}
+            <GlassCheckbox label="Wipe old /data/data" checked={wipeData} shape="circle" onChange={handleWipeToggle} />
             <GlassCheckbox label="Dry-Run (test only)" checked={dryRun} onChange={setDryRun} />
           </div>
 
+          {mode !== 'DEBLOAT' && renameTarget && (
+            <div key={`dd-${shakeKey}`} className={`lg-field ${errors.destDir ? 'shake' : ''}`}>
+              <label className="lg-label" htmlFor="destDir">
+                {mode === 'REPLACE' ? 'New Folder Path (Installs Here & Removes Old Folder)' : 'Renamed Folder to Clean Up During Rollback'}
+              </label>
+              <div className="lg-input-shell">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></svg>
+                <input id="destDir" value={destDir} placeholder="app/FutoKeyboard" onChange={e => { setDestDir(e.target.value); setErrors(x => ({ ...x, destDir: '' })) }} />
+              </div>
+              {errors.destDir && <div className="lg-err-pill">{errors.destDir}</div>}
+            </div>
+          )}
+
           {mode !== 'DEBLOAT' && (
             <div key={`apk-${shakeKey}`} className={`lg-field ${errors.targetApk ? 'shake' : ''}`}>
-              <label className="lg-label" htmlFor="targetApk">Exact Target APK Filename</label>
+              <label className="lg-label" htmlFor="targetApk">Installed APK Filename</label>
               <div className="lg-input-shell">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
                 <input id="targetApk" value={targetApk} disabled={autoApk} onChange={e => { setTargetApk(e.target.value); setErrors(x => ({ ...x, targetApk: '' })) }} />
               </div>
               {errors.targetApk && <div className="lg-err-pill">{errors.targetApk}</div>}
-            </div>
-          )}
-
-          {wipeData && (
-            <div key={`pkg-${shakeKey}`} className={`lg-field ${errors.pkgName ? 'shake' : ''}`}>
-              <label className="lg-label" htmlFor="pkgName">Package Name to Wipe</label>
-              <div className="lg-input-shell">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14" /></svg>
-                <input id="pkgName" value={pkgName} placeholder="com.google.android.inputmethod.latin" onChange={e => { setPkgName(e.target.value); setErrors(x => ({ ...x, pkgName: '' })) }} />
-              </div>
-              {errors.pkgName && <div className="lg-err-pill">{errors.pkgName}</div>}
             </div>
           )}
 
@@ -487,7 +536,7 @@ export default function App() {
                 onDrop={e => { e.preventDefault(); handleApkDrop(e.dataTransfer.files[0], false) }}
               >
                 <div className="lg-drop-title">{replaceApk ? replaceApk.name : 'Tap to choose replacement .apk or drag & drop'}</div>
-                <div className="lg-drop-sub">Checks Manifest, Signature (v1/v2/v3), ABI &amp; SHA-256 locally</div>
+                <div className="lg-drop-sub">Reads Package Name, minSdk, Signature (v1/v2/v3), ABI &amp; SHA-256 locally</div>
               </div>
               <input ref={replaceInputRef} type="file" accept=".apk,application/vnd.android.package-archive" style={{ display: 'none' }} onChange={e => handleApkDrop(e.target.files?.[0], false)} />
               {replaceApk && (
@@ -496,11 +545,39 @@ export default function App() {
                     <span>Valid APK · <strong>{replaceApk.sizeMb} MB</strong></span>
                     <span>ABI: <strong>{replaceApk.abi}</strong></span>
                     <span className={replaceApk.isUnsigned ? 'lg-warn-inline' : ''}>{replaceApk.sigText}</span>
+                    {replaceApk.minSdk !== null && (
+                      <span className={compatMode === 'CPH2015_STRICT' && replaceApk.minSdk > 28 ? 'lg-warn-inline' : ''}>
+                        minSdk: <strong>{replaceApk.minSdk}</strong>
+                      </span>
+                    )}
                   </div>
+                  {replaceApk.packageName && <div className="lg-hash">Package: {replaceApk.packageName}</div>}
                   <div className="lg-hash">SHA-256: {replaceApk.sha256}</div>
                 </div>
               )}
               {errors.replaceApk && <div className="lg-err-pill">{errors.replaceApk}</div>}
+            </div>
+          )}
+
+          {mode === 'REPLACE' && registerColorOs && (
+            <div key={`npkg-${shakeKey}`} className={`lg-field ${errors.newPkgName ? 'shake' : ''}`}>
+              <label className="lg-label" htmlFor="newPkgName">New Package Name for ColorOS pl.fs &amp; system_app_name (Auto-filled from APK)</label>
+              <div className="lg-input-shell">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
+                <input id="newPkgName" value={newPkgName} placeholder="org.futo.inputmethod.latin" onChange={e => { setNewPkgName(e.target.value); setErrors(x => ({ ...x, newPkgName: '' })) }} />
+              </div>
+              {errors.newPkgName && <div className="lg-err-pill">{errors.newPkgName}</div>}
+            </div>
+          )}
+
+          {wipeData && (
+            <div key={`pkg-${shakeKey}`} className={`lg-field ${errors.pkgName ? 'shake' : ''}`}>
+              <label className="lg-label" htmlFor="pkgName">Old Package Name to Wipe (/data/data)</label>
+              <div className="lg-input-shell">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2m-9 4v8m6-8v8M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14" /></svg>
+                <input id="pkgName" value={pkgName} placeholder="helium314.keyboard" onChange={e => { setPkgName(e.target.value); setErrors(x => ({ ...x, pkgName: '' })) }} />
+              </div>
+              {errors.pkgName && <div className="lg-err-pill">{errors.pkgName}</div>}
             </div>
           )}
 
@@ -514,7 +591,7 @@ export default function App() {
                 onDrop={e => { e.preventDefault(); handleApkDrop(e.dataTransfer.files[0], true) }}
               >
                 <div className="lg-drop-title">{stockApk ? `Stock APK: ${stockApk.name}` : 'Optional: Attach original stock .apk if /sdcard backup is missing'}</div>
-                <div className="lg-drop-sub">Leave empty to restore from /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/</div>
+                <div className="lg-drop-sub">Leave empty to auto-restore from /sdcard/Download/sysapp_backup/STOCK_ORIGINAL/</div>
               </div>
               <input ref={stockInputRef} type="file" accept=".apk,application/vnd.android.package-archive" style={{ display: 'none' }} onChange={e => handleApkDrop(e.target.files?.[0], true)} />
               {stockApk && (
@@ -524,6 +601,7 @@ export default function App() {
                     <span>ABI: <strong>{stockApk.abi}</strong></span>
                     <span className={stockApk.isUnsigned ? 'lg-warn-inline' : ''}>{stockApk.sigText}</span>
                   </div>
+                  {stockApk.packageName && <div className="lg-hash">Package: {stockApk.packageName}</div>}
                   <div className="lg-hash">SHA-256: {stockApk.sha256}</div>
                 </div>
               )}

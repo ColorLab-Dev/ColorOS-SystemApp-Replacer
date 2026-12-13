@@ -5,8 +5,13 @@ OUTFD=$2
 ZIPFILE=$3
 
 TARGET_DIR="__TARGET_DIR__"
+DEST_DIR="__DEST_DIR__"
 TARGET_APK="__TARGET_APK__"
 PKG_NAME="__PKG_NAME__"
+NEW_PKG_NAME="__NEW_PKG_NAME__"
+REGISTER_COLOROS="__REGISTER_COLOROS__"
+PLFS_HEX='__PLFS_HEX__'
+PLFS_OCTAL='__PLFS_OCTAL__'
 COMPAT_MODE="__COMPAT_MODE__"
 ACTION_MODE="__ACTION_MODE__"
 DRY_RUN="__DRY_RUN__"
@@ -93,6 +98,11 @@ backup_original() {
     cp -af "$SRC_DIR" "$TS_DIR/" || abort "Snapshot backup failed; aborting before modifying /system."
     [ -f "$SYS/etc/security/pl.fs" ] && cp -af "$SYS/etc/security/pl.fs" "$TS_DIR/pl.fs.bak"
     [ -f "$SYS/etc/system_app_name" ] && cp -af "$SYS/etc/system_app_name" "$TS_DIR/system_app_name.bak"
+    {
+      echo "TARGET_DIR=$TARGET_DIR"
+      echo "DEST_DIR=$EFFECTIVE_DEST_DIR"
+      echo "NEW_PKG_NAME=$NEW_PKG_NAME"
+    } > "$ORIG_DIR/${FOLDER_NAME}.meta" 2>/dev/null
   else
     ui_print "! Warning: /data not decrypted; skipping /sdcard backup."
   fi
@@ -131,10 +141,50 @@ install_apk_folder() {
   chcon -R u:object_r:system_file:s0 "$DST_DIR" 2>/dev/null
 }
 
+register_coloros_allowlists() {
+  [ "$REGISTER_COLOROS" = "1" ] || return 0
+  [ -n "$NEW_PKG_NAME" ] || return 0
+
+  if [ -f "$SYS/etc/security/pl.fs" ] && [ -n "$PLFS_HEX" ] && [ -n "$PLFS_OCTAL" ]; then
+    PLFS_DUMP="94$(od -tx1 "$SYS/etc/security/pl.fs" 2>/dev/null | sed 's/^[^ ]*//' | tr -d ' \n\r')94"
+    if printf '%s' "$PLFS_DUMP" | grep -qi "94${PLFS_HEX}94"; then
+      ui_print "- $NEW_PKG_NAME already present in /system/etc/security/pl.fs"
+    else
+      LAST_BYTE=$(tail -c 1 "$SYS/etc/security/pl.fs" 2>/dev/null | od -tx1 | sed 's/^[^ ]*//' | tr -d ' \n\r')
+      if [ -n "$LAST_BYTE" ] && [ "$LAST_BYTE" != "94" ]; then
+        printf '\224' >> "$SYS/etc/security/pl.fs"
+      fi
+      printf "${PLFS_OCTAL}\\224" >> "$SYS/etc/security/pl.fs"
+      chown 0:0 "$SYS/etc/security/pl.fs"
+      chmod 0644 "$SYS/etc/security/pl.fs"
+      chcon u:object_r:system_file:s0 "$SYS/etc/security/pl.fs" 2>/dev/null
+      ui_print "- Registered $NEW_PKG_NAME in /system/etc/security/pl.fs (XOR 0x9E)"
+    fi
+  fi
+
+  if [ -f "$SYS/etc/system_app_name" ]; then
+    if grep -qxF "$NEW_PKG_NAME" "$SYS/etc/system_app_name"; then
+      ui_print "- $NEW_PKG_NAME already present in /system/etc/system_app_name"
+    else
+      LAST_NL=$(tail -c 1 "$SYS/etc/system_app_name" 2>/dev/null | od -tx1 | sed 's/^[^ ]*//' | tr -d ' \n\r')
+      if [ -n "$LAST_NL" ] && [ "$LAST_NL" != "0a" ]; then
+        printf '\n' >> "$SYS/etc/system_app_name"
+      fi
+      printf '%s\n' "$NEW_PKG_NAME" >> "$SYS/etc/system_app_name"
+      chown 0:0 "$SYS/etc/system_app_name"
+      chmod 0644 "$SYS/etc/system_app_name"
+      chcon u:object_r:system_file:s0 "$SYS/etc/system_app_name" 2>/dev/null
+      ui_print "- Registered $NEW_PKG_NAME in /system/etc/system_app_name"
+    fi
+  fi
+}
+
 clean_caches() {
-  FOLDER_NAME="$1"
   rm -rf /data/system/package_cache/* 2>/dev/null
-  rm -rf /data/dalvik-cache/arm/*"$FOLDER_NAME"* /data/dalvik-cache/arm64/*"$FOLDER_NAME"* 2>/dev/null
+  for _fn in "$@"; do
+    [ -n "$_fn" ] || continue
+    rm -rf /data/dalvik-cache/arm/*"$_fn"* /data/dalvik-cache/arm64/*"$_fn"* 2>/dev/null
+  done
   if [ -n "$PKG_NAME" ] && [ -d "/data/data/$PKG_NAME" ]; then
     rm -rf "/data/data/$PKG_NAME"
     ui_print "- Cleared /data/data/$PKG_NAME"
@@ -210,13 +260,45 @@ case "$TARGET_DIR" in
 esac
 case "$TARGET_DIR" in *..*) abort "Path traversal blocked." ;; esac
 
+EFFECTIVE_DEST_DIR="$TARGET_DIR"
+if [ -n "$DEST_DIR" ] && [ "$DEST_DIR" != "$TARGET_DIR" ]; then
+  case "$DEST_DIR" in
+    app/*|priv-app/*) ;;
+    *) abort "Invalid DEST_DIR ($DEST_DIR)." ;;
+  esac
+  case "$DEST_DIR" in *..*) abort "Path traversal blocked in DEST_DIR." ;; esac
+  EFFECTIVE_DEST_DIR="$DEST_DIR"
+fi
+
 FULL_TARGET="$SYS/$TARGET_DIR"
+FULL_DEST="$SYS/$EFFECTIVE_DEST_DIR"
 APP_FOLDER_NAME=$(basename "$TARGET_DIR")
+DEST_FOLDER_NAME=$(basename "$EFFECTIVE_DEST_DIR")
 
 rm -rf /tmp/sysapp_work
 mkdir -p /tmp/sysapp_work
 
+# ==============================================================================
+# MODE 1: RESTORE / ROLLBACK
+# ==============================================================================
 if [ "$ACTION_MODE" = "RESTORE" ]; then
+  BASE_BK="/data/media/0/Download/sysapp_backup"
+  META_FILE="$BASE_BK/STOCK_ORIGINAL/${APP_FOLDER_NAME}.meta"
+  CLEANUP_DEST_DIR="$DEST_DIR"
+  if [ -z "$CLEANUP_DEST_DIR" ] && [ -f "$META_FILE" ]; then
+    CLEANUP_DEST_DIR=$(grep '^DEST_DIR=' "$META_FILE" 2>/dev/null | head -n 1 | cut -d= -f2- | tr -d '\r')
+  fi
+  CLEANUP_FOLDER_NAME=""
+  if [ -n "$CLEANUP_DEST_DIR" ] && [ "$CLEANUP_DEST_DIR" != "$TARGET_DIR" ]; then
+    case "$CLEANUP_DEST_DIR" in
+      app/*|priv-app/*)
+        case "$CLEANUP_DEST_DIR" in *..*) CLEANUP_DEST_DIR="" ;; esac
+        ;;
+      *) CLEANUP_DEST_DIR="" ;;
+    esac
+  fi
+  [ -n "$CLEANUP_DEST_DIR" ] && CLEANUP_FOLDER_NAME=$(basename "$CLEANUP_DEST_DIR")
+
   if [ -z "$TARGET_APK" ] || [ "$TARGET_APK" = "AUTO" ]; then
     FOUND_APK=$(ls -1 "$FULL_TARGET"/*.apk 2>/dev/null | head -n 1)
     if [ -n "$FOUND_APK" ]; then
@@ -237,9 +319,22 @@ if [ "$ACTION_MODE" = "RESTORE" ]; then
       ui_print "- [DRY-RUN PASS] Ready to restore $FULL_TARGET from bundled stock.apk."
       save_log; rm -rf /tmp/sysapp_work; exit 0
     fi
+    if [ -n "$CLEANUP_DEST_DIR" ] && [ "$CLEANUP_DEST_DIR" != "$TARGET_DIR" ] && [ -d "$SYS/$CLEANUP_DEST_DIR" ]; then
+      rm -rf "$SYS/$CLEANUP_DEST_DIR"
+      ui_print "- Removed renamed replacement folder: $CLEANUP_DEST_DIR"
+    fi
     install_apk_folder "$STOCK_APK" "$FULL_TARGET" "$TARGET_APK"
+    if [ -f "$BASE_BK/STOCK_ORIGINAL/pl.fs.bak" ] && [ -f "$SYS/etc/security/pl.fs" ]; then
+      cp -af "$BASE_BK/STOCK_ORIGINAL/pl.fs.bak" "$SYS/etc/security/pl.fs"
+      chown 0:0 "$SYS/etc/security/pl.fs"; chmod 0644 "$SYS/etc/security/pl.fs"; chcon u:object_r:system_file:s0 "$SYS/etc/security/pl.fs" 2>/dev/null
+      ui_print "- Restored /system/etc/security/pl.fs from STOCK_ORIGINAL"
+    fi
+    if [ -f "$BASE_BK/STOCK_ORIGINAL/system_app_name.bak" ] && [ -f "$SYS/etc/system_app_name" ]; then
+      cp -af "$BASE_BK/STOCK_ORIGINAL/system_app_name.bak" "$SYS/etc/system_app_name"
+      chown 0:0 "$SYS/etc/system_app_name"; chmod 0644 "$SYS/etc/system_app_name"; chcon u:object_r:system_file:s0 "$SYS/etc/system_app_name" 2>/dev/null
+      ui_print "- Restored /system/etc/system_app_name from STOCK_ORIGINAL"
+    fi
   else
-    BASE_BK="/data/media/0/Download/sysapp_backup"
     BK_ROOT=""
     if [ -d "$BASE_BK/STOCK_ORIGINAL/$APP_FOLDER_NAME" ]; then
       BK_ROOT="$BASE_BK/STOCK_ORIGINAL"
@@ -254,6 +349,10 @@ if [ "$ACTION_MODE" = "RESTORE" ]; then
       ui_print "- [DRY-RUN PASS] Ready to restore $FULL_TARGET from $BK_ROOT."
       save_log; rm -rf /tmp/sysapp_work; exit 0
     fi
+    if [ -n "$CLEANUP_DEST_DIR" ] && [ "$CLEANUP_DEST_DIR" != "$TARGET_DIR" ] && [ -d "$SYS/$CLEANUP_DEST_DIR" ]; then
+      rm -rf "$SYS/$CLEANUP_DEST_DIR"
+      ui_print "- Removed renamed replacement folder: $CLEANUP_DEST_DIR"
+    fi
     rm -rf "$FULL_TARGET"
     cp -af "$BK_ROOT/$APP_FOLDER_NAME" "$(dirname "$FULL_TARGET")/" || abort "Restore copy failed."
     chown -R 0:0 "$FULL_TARGET"
@@ -261,11 +360,19 @@ if [ "$ACTION_MODE" = "RESTORE" ]; then
     find "$FULL_TARGET" -type f -exec chmod 0644 {} +
     chcon -R u:object_r:system_file:s0 "$FULL_TARGET" 2>/dev/null
 
-    [ -f "$BK_ROOT/pl.fs.bak" ] && [ -f "$SYS/etc/security/pl.fs" ] && cp -af "$BK_ROOT/pl.fs.bak" "$SYS/etc/security/pl.fs" && chmod 0644 "$SYS/etc/security/pl.fs"
-    [ -f "$BK_ROOT/system_app_name.bak" ] && [ -f "$SYS/etc/system_app_name" ] && cp -af "$BK_ROOT/system_app_name.bak" "$SYS/etc/system_app_name" && chmod 0644 "$SYS/etc/system_app_name"
+    if [ -f "$BK_ROOT/pl.fs.bak" ] && [ -f "$SYS/etc/security/pl.fs" ]; then
+      cp -af "$BK_ROOT/pl.fs.bak" "$SYS/etc/security/pl.fs"
+      chown 0:0 "$SYS/etc/security/pl.fs"; chmod 0644 "$SYS/etc/security/pl.fs"; chcon u:object_r:system_file:s0 "$SYS/etc/security/pl.fs" 2>/dev/null
+      ui_print "- Restored /system/etc/security/pl.fs"
+    fi
+    if [ -f "$BK_ROOT/system_app_name.bak" ] && [ -f "$SYS/etc/system_app_name" ]; then
+      cp -af "$BK_ROOT/system_app_name.bak" "$SYS/etc/system_app_name"
+      chown 0:0 "$SYS/etc/system_app_name"; chmod 0644 "$SYS/etc/system_app_name"; chcon u:object_r:system_file:s0 "$SYS/etc/system_app_name" 2>/dev/null
+      ui_print "- Restored /system/etc/system_app_name"
+    fi
   fi
 
-  clean_caches "$APP_FOLDER_NAME"
+  clean_caches "$APP_FOLDER_NAME" "$CLEANUP_FOLDER_NAME"
   save_log
   rm -rf /tmp/sysapp_work
   sync
@@ -273,6 +380,9 @@ if [ "$ACTION_MODE" = "RESTORE" ]; then
   exit 0
 fi
 
+# ==============================================================================
+# MODE 2: SAFE DEBLOAT (Backup + Remove)
+# ==============================================================================
 if [ "$ACTION_MODE" = "DEBLOAT" ]; then
   [ -d "$FULL_TARGET" ] || abort "Target folder not found: $FULL_TARGET"
   ui_print "- Target verified: $FULL_TARGET"
@@ -291,13 +401,21 @@ if [ "$ACTION_MODE" = "DEBLOAT" ]; then
   exit 0
 fi
 
+# ==============================================================================
+# MODE 3: REPLACE SYSTEM APP
+# ==============================================================================
 [ -d "$FULL_TARGET" ] || abort "Target folder not found: $FULL_TARGET"
 
 if [ -z "$TARGET_APK" ] || [ "$TARGET_APK" = "AUTO" ]; then
-  FOUND_APK=$(ls -1 "$FULL_TARGET"/*.apk 2>/dev/null | head -n 1)
-  [ -n "$FOUND_APK" ] || abort "Could not auto-detect existing .apk in $FULL_TARGET"
-  TARGET_APK=$(basename "$FOUND_APK")
-  ui_print "- Auto-detected target APK: $TARGET_APK"
+  if [ "$EFFECTIVE_DEST_DIR" != "$TARGET_DIR" ]; then
+    TARGET_APK="${DEST_FOLDER_NAME}.apk"
+    ui_print "- Renamed install target: $EFFECTIVE_DEST_DIR/$TARGET_APK"
+  else
+    FOUND_APK=$(ls -1 "$FULL_TARGET"/*.apk 2>/dev/null | head -n 1)
+    [ -n "$FOUND_APK" ] || abort "Could not auto-detect existing .apk in $FULL_TARGET"
+    TARGET_APK=$(basename "$FOUND_APK")
+    ui_print "- Auto-detected target APK: $TARGET_APK"
+  fi
 fi
 
 unzip -o "$ZIPFILE" "payload/replacement.apk" -d /tmp/sysapp_work >/dev/null 2>&1
@@ -315,6 +433,7 @@ if [ $(( FREE_KB + OLD_KB )) -lt $NEED_KB ]; then
 fi
 
 ui_print "- Space check passed (need ${NEED_KB}KB, avail $(( FREE_KB + OLD_KB ))KB)"
+[ "$REGISTER_COLOROS" = "1" ] && [ -n "$NEW_PKG_NAME" ] && ui_print "- ColorOS allowlist queued: $NEW_PKG_NAME (pl.fs XOR 0x9E + system_app_name)"
 
 if [ "$DRY_RUN" = "1" ]; then
   ui_print "- [DRY-RUN PASS] All checks passed! Uncheck Dry-Run to build real flashable ZIP."
@@ -322,9 +441,16 @@ if [ "$DRY_RUN" = "1" ]; then
 fi
 
 backup_original "$FULL_TARGET" "$APP_FOLDER_NAME"
-ui_print "- Installing $TARGET_DIR/$TARGET_APK ..."
-install_apk_folder "$NEW_APK" "$FULL_TARGET" "$TARGET_APK"
-clean_caches "$APP_FOLDER_NAME"
+
+if [ "$FULL_DEST" != "$FULL_TARGET" ]; then
+  ui_print "- Removing old folder $TARGET_DIR (renaming to $EFFECTIVE_DEST_DIR) ..."
+  rm -rf "$FULL_TARGET" || abort "Failed to remove old folder $FULL_TARGET"
+fi
+
+ui_print "- Installing $EFFECTIVE_DEST_DIR/$TARGET_APK ..."
+install_apk_folder "$NEW_APK" "$FULL_DEST" "$TARGET_APK"
+register_coloros_allowlists
+clean_caches "$APP_FOLDER_NAME" "$DEST_FOLDER_NAME"
 
 save_log
 rm -rf /tmp/sysapp_work
